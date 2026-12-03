@@ -315,8 +315,8 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 		return this.indexMaps[field]?.get(normalizedKey);
 	}
 
-	protected getAllDocuments(): T[] {
-		return [...this.data.values()];
+	protected getAllDocuments(): IterableIterator<T> {
+		return this.data.values();
 	}
 
 	protected runBatch<R>(fn: () => R): R {
