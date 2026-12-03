@@ -64,15 +64,15 @@ Where `Subscribable` is defined as:
 
 ```typescript
 type Subscribable = {
-	subscribe: (cb: () => void) => () => void;
+	subscribe: (cb: () => void | Promise<void>) => () => void;
 };
 ```
 
-**Returns:** `T | null`
+**Returns:** `T`
 
-- Returns the result of the callback
-- Returns `null` during initial mount if the callback hasn't executed yet
-- Typically returns synchronously, so `null` is rare in practice
+- Executes `callback()` synchronously during the initial render and returns its result directly
+- Re-runs whenever any subscribed collection emits a change (`create`, `update`, `delete`, or
+  `clear`) or any React dependency in `others` changes
 
 ---
 

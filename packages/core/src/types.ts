@@ -55,12 +55,20 @@ export type OrderableStage<T> = Omit<ExecutableStage<T>, 'sortBy'> & {
 	reverse(): OrderableStage<T>;
 };
 
-export type LimitedStage<T> = Omit<ExecutableStage<T>, 'limit' | 'sortBy'>;
+export type PaginatedStage<T> = Omit<ExecutableStage<T>, 'limit' | 'offset' | 'sortBy'>;
+
+export type LimitedStage<T> = PaginatedStage<T> & {
+	offset(count: number): PaginatedStage<T>;
+};
+
+export type OffsetStage<T> = PaginatedStage<T> & {
+	limit(count: number): PaginatedStage<T>;
+};
 
 export type ExecutableStage<T> = {
 	sortBy(field: keyof T | NestedKeyOf<T>): OrderableStage<T>;
 	limit(count: number): LimitedStage<T>;
-	offset(count: number): LimitedStage<T>;
+	offset(count: number): OffsetStage<T>;
 	filter(callback: (document: T) => boolean): ExecutableStage<T>;
 	toArray(): T[];
 	first(): T | undefined;

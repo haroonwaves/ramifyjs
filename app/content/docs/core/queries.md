@@ -38,9 +38,11 @@ you can only call `.where('field')` or `.where({ field: value })` if `field` is 
 
 ### Execution Model
 
-Queries in Ramify are synchronous and return "lazy" copy-on-write proxy objects. Modifying
-properties or arrays on returned documents persists on your local copy without affecting the
-underlying store data.
+Queries in Ramify are synchronous. Methods that return documents (`get`, `bulkGet`, `toArray`,
+`first`, `last`) wrap results in "lazy" copy-on-write proxies (`structuredClone` on first mutation),
+so modifying properties or arrays on returned documents persists on your local copy without
+affecting the underlying store data. Note that `.filter()` callbacks inspect the raw internal
+documents for performance, so avoid mutating documents inside `.filter()`.
 
 ## Examples
 
@@ -57,6 +59,6 @@ const special = db.messages
 // OR condition: using anyOf for single field
 const adminsOrMods = db.messages.where('metadata.priority').anyOf(['high', 'normal']).toArray();
 
-// Sorting
-const sorted = db.messages.where({ isDeleted: false }).sortBy('createdAt').reverse().toArray();
+// Sorting (uses indexed fields)
+const sorted = db.messages.where({ channelId: 'general' }).sortBy('senderId').reverse().toArray();
 ```

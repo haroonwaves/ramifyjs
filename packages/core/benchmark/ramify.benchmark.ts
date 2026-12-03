@@ -292,6 +292,23 @@ function run() {
 			db.messages.where('tags').allOf(['urgent', 'question']).toArray();
 		})
 
+		// Sort & pagination queries
+		.add('sortBy(pk).limit(50)', () => {
+			db.messages.sortBy('id').limit(50).toArray();
+		})
+		.add('sortBy(index).limit(50)', () => {
+			db.messages.sortBy('senderId').limit(50).toArray();
+		})
+		.add('sortBy(index).reverse().limit(50)', () => {
+			db.messages.sortBy('senderId').reverse().limit(50).toArray();
+		})
+		.add('sortBy(pk).limit(50).offset(1000)', () => {
+			db.messages.sortBy('id').limit(50).offset(1000).toArray();
+		})
+		.add('where(index).sortBy(index).limit(50)', () => {
+			db.messages.where('channelId').equals('general').sortBy('senderId').limit(50).toArray();
+		})
+
 		// Write operations
 		.add('add(doc)', () => {
 			db.messages.add(genMessage(addCounter++));

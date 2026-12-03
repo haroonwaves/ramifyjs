@@ -5,6 +5,7 @@ import type {
 	ExecutableStage,
 	LimitedStage,
 	NestedKeyOf,
+	OffsetStage,
 	OrderableStage,
 	Schema,
 	WhereStage,
@@ -13,6 +14,7 @@ import type {
 import { getNestedValue } from '@/utils/getNestedValue';
 import { createLazyCloneProxy } from '@/utils/lazyCloneProxy.js';
 import { normalizeKey } from '@/utils/normalizeKey.js';
+import { BTree } from '@/utils/bTree.js';
 import assert from 'assert';
 
 /*
@@ -36,6 +38,8 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 
 	protected data: Map<any, T>;
 	protected indexMaps: { [key: string]: Map<unknown, Map<unknown, T>> };
+	protected sortedIndexKeys: { [key: string]: BTree<unknown> };
+	protected sortedPrimaryKeys: BTree<unknown>;
 
 	protected observer: NotificationManager<T[Pk] | undefined>;
 	batchOperationInProgress: boolean;
@@ -48,8 +52,11 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 
 		this.data = new Map();
 		this.indexMaps = {};
+		this.sortedIndexKeys = {};
+		this.sortedPrimaryKeys = new BTree();
 		for (const index of [...this.indexes, ...this.multiEntryIndexes]) {
 			this.indexMaps[index] = new Map();
+			this.sortedIndexKeys[index] = new BTree();
 		}
 
 		this.observer = new NotificationManager<T[Pk] | undefined>(collectionName);
@@ -81,6 +88,8 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 			for (const index of [...this.indexes, ...this.multiEntryIndexes]) {
 				this.removeFromIndex(index, oldDoc);
 			}
+		} else {
+			this.sortedPrimaryKeys.insert(key);
 		}
 
 		this.data.set(key, document); // Add to primary Map
@@ -174,13 +183,16 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 
 		if (isPrimaryKeyUpdate) {
 			this.data.delete(normKey);
+			this.sortedPrimaryKeys.remove(normKey);
 		}
 
 		Object.assign(oldData, changes);
 
 		const returnKey = isPrimaryKeyUpdate ? (changes[this.primaryKey] as T[Pk]) : key;
 		if (isPrimaryKeyUpdate) {
-			this.data.set(normalizeKey(returnKey), oldData);
+			const newNormPk = normalizeKey(returnKey);
+			this.data.set(newNormPk, oldData);
+			this.sortedPrimaryKeys.insert(newNormPk);
 		}
 
 		for (const idx of affectedIndexes) {
@@ -209,6 +221,7 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 		if (!document) return;
 
 		this.data.delete(normKey); // Delete from primary Map
+		this.sortedPrimaryKeys.remove(normKey);
 		for (const index of [...this.indexes, ...this.multiEntryIndexes]) {
 			this.removeFromIndex(index, document); // Delete from index Map
 		}
@@ -231,8 +244,11 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 
 	clear(): void {
 		this.data.clear(); // Clear the primary Map
-		for (const index of [...this.indexes, ...this.multiEntryIndexes])
+		this.sortedPrimaryKeys.clear();
+		for (const index of [...this.indexes, ...this.multiEntryIndexes]) {
 			this.indexMaps[index]?.clear(); // Clear the index Map
+			this.sortedIndexKeys[index]?.clear();
+		}
 		this.observer.notify('clear', []);
 	}
 
@@ -268,7 +284,7 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 		return new Query<T, Pk>(this, {}).limit(count);
 	}
 
-	offset(count: number): LimitedStage<T> {
+	offset(count: number): OffsetStage<T> {
 		return new Query<T, Pk>(this, {}).offset(count);
 	}
 
@@ -278,6 +294,24 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 
 	unsubscribe(cb: Observer<T[Pk] | undefined>) {
 		return this.observer.unsubscribe(cb);
+	}
+
+	/**
+	 * Returns the sorted B+Tree of normalized keys for a primary key or index field.
+	 */
+	getSortedKeyTree(field: string): BTree<unknown> | null {
+		if (field === String(this.primaryKey)) {
+			return this.sortedPrimaryKeys;
+		}
+		return this.sortedIndexKeys[field] ?? null;
+	}
+
+	getPrimaryDocument(normalizedKey: unknown): T | undefined {
+		return this.data.get(normalizedKey);
+	}
+
+	getIndexBucket(field: string, normalizedKey: unknown): Map<unknown, T> | undefined {
+		return this.indexMaps[field]?.get(normalizedKey);
 	}
 
 	private addToIndex(index: string, document: T): void {
@@ -293,7 +327,7 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 					isPrimitive(entry),
 					`Ramify: multiEntry index "${index}" array elements must be primitive values (string, number, boolean, Date). Got ${typeof entry}.`
 				);
-				this.addToMap(indexMap, entry, document);
+				this.addToMap(index, entry, document);
 			}
 		} else {
 			// Regular indexes must have primitive values
@@ -301,7 +335,7 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 				isPrimitive(value),
 				`Ramify: Index "${index}" must be a primitive value (string, number, boolean, Date). Got ${typeof value}.`
 			);
-			this.addToMap(indexMap, value, document);
+			this.addToMap(index, value, document);
 		}
 	}
 
@@ -311,35 +345,44 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 		if (!indexMap) return;
 
 		if (this.multiEntryIndexes.includes(index) && Array.isArray(value)) {
-			for (const entry of value) this.removeFromMap(indexMap, entry, document);
+			for (const entry of value) this.removeFromMap(index, entry, document);
 		} else {
-			this.removeFromMap(indexMap, value, document);
+			this.removeFromMap(index, value, document);
 		}
 	}
 
 	private addToMap<V extends { [K in keyof T]: T[K] }>(
-		indexMap: Map<unknown, Map<unknown, V>>,
+		index: string,
 		field: unknown,
 		document: V
 	): void {
 		const normField = normalizeKey(field);
 		const normPk = normalizeKey(document[this.primaryKey]);
-		const documentsMap = indexMap.get(normField) || new Map<unknown, V>();
+		const indexMap = this.indexMaps[index];
+		let documentsMap = indexMap.get(normField);
+		if (!documentsMap) {
+			documentsMap = new Map<unknown, V>();
+			indexMap.set(normField, documentsMap);
+			this.sortedIndexKeys[index]?.insert(normField);
+		}
 		documentsMap.set(normPk, document);
-		indexMap.set(normField, documentsMap);
 	}
 
 	private removeFromMap<V extends { [K in keyof T]: T[K] }>(
-		indexMap: Map<unknown, Map<unknown, V>>,
+		index: string,
 		field: unknown,
 		document: V
 	): void {
 		const normField = normalizeKey(field);
 		const normPk = normalizeKey(document[this.primaryKey]);
-		const documentsMap = indexMap.get(normField);
+		const indexMap = this.indexMaps[index];
+		const documentsMap = indexMap?.get(normField);
 		if (documentsMap) {
 			documentsMap.delete(normPk);
-			if (documentsMap.size === 0) indexMap.delete(normField);
+			if (documentsMap.size === 0) {
+				indexMap.delete(normField);
+				this.sortedIndexKeys[index]?.remove(normField);
+			}
 		}
 	}
 

@@ -209,7 +209,7 @@ describe('Collection – Query pipeline', () => {
 			const customStore = new Ramify().createStore<{
 				items: Schema<{ id: number; nested: { val: number } }, 'id'>;
 			}>({
-				items: { primaryKey: 'id' },
+				items: { primaryKey: 'id', indexes: ['nested.val'] },
 			});
 			customStore.items.put({ id: 1, nested: { val: 50 } });
 			customStore.items.put({ id: 2, nested: { val: 10 } });
@@ -220,6 +220,92 @@ describe('Collection – Query pipeline', () => {
 
 			const desc = customStore.items.sortBy('nested.val').reverse().toArray();
 			expect(desc.map((i) => i.nested.val)).toEqual([50, 30, 10]);
+		});
+
+		test('throws an error when sorting by a non-indexed field', () => {
+			expect(() => db.users.sortBy('stats')).toThrow(
+				'Ramify: Cannot sort by "stats". Field is not a primary key or an index.'
+			);
+		});
+
+		test('sorts by primary key with limit and offset via B+Tree fast path', () => {
+			const asc = db.users.sortBy('id').limit(2).toArray();
+			expect(asc.map((u) => u.id)).toEqual([1, 2]);
+
+			const ascOffset = db.users.sortBy('id').limit(2).offset(1).toArray();
+			expect(ascOffset.map((u) => u.id)).toEqual([2, 3]);
+
+			const desc = db.users.sortBy('id').reverse().limit(2).toArray();
+			expect(desc.map((u) => u.id)).toEqual([4, 3]);
+		});
+
+		test('maintains sorted B+Tree index across add, update, primary key change, delete, and clear', () => {
+			const store = new Ramify().createStore<{
+				items: Schema<{ id: number; score: number; tags: string[] }, 'id'>;
+			}>({
+				items: { primaryKey: 'id', indexes: ['score'], multiEntry: ['tags'] },
+			});
+
+			store.items.bulkAdd([
+				{ id: 1, score: 100, tags: ['b', 'a'] },
+				{ id: 2, score: 50, tags: ['c'] },
+				{ id: 3, score: 75, tags: ['a', 'c'] },
+				{ id: 4, score: 75, tags: ['b'] },
+			]);
+
+			expect(
+				store.items
+					.sortBy('score')
+					.toArray()
+					.map((i) => i.score)
+			).toEqual([50, 75, 75, 100]);
+
+			// Multi-entry sort deduplicates documents appearing under multiple keys
+			expect(store.items.sortBy('tags').toArray()).toHaveLength(4);
+			expect(
+				store.items
+					.sortBy('tags')
+					.reverse()
+					.limit(2)
+					.toArray()
+					.map((i) => i.id)
+			).toHaveLength(2);
+
+			// Update indexed score and primary key
+			store.items.update(2, { score: 120 });
+			store.items.update(1, { id: 10 });
+			expect(
+				store.items
+					.sortBy('score')
+					.toArray()
+					.map((i) => i.score)
+			).toEqual([75, 75, 100, 120]);
+			expect(
+				store.items
+					.sortBy('id')
+					.toArray()
+					.map((i) => i.id)
+			).toEqual([2, 3, 4, 10]);
+
+			// Delete item
+			store.items.delete(10);
+			expect(
+				store.items
+					.sortBy('score')
+					.toArray()
+					.map((i) => i.score)
+			).toEqual([75, 75, 120]);
+			expect(
+				store.items
+					.sortBy('id')
+					.toArray()
+					.map((i) => i.id)
+			).toEqual([2, 3, 4]);
+
+			// Clear resets sorted B+Trees
+			store.items.clear();
+			expect(store.items.sortBy('id').toArray()).toEqual([]);
+			expect(store.items.sortBy('score').toArray()).toEqual([]);
 		});
 	});
 
@@ -235,10 +321,14 @@ describe('Collection – Query pipeline', () => {
 			expect(result[1].age).toBe(25);
 		});
 
-		test('offset skips the first N documents', () => {
-			const result = db.users.sortBy('age').limit(2).offset(1).toArray();
-			expect(result).toHaveLength(2);
-			expect(result[0].age).toBe(25);
+		test('offset skips the first N documents (in either limit/offset order)', () => {
+			const limitFirst = db.users.sortBy('age').limit(2).offset(1).toArray();
+			expect(limitFirst).toHaveLength(2);
+			expect(limitFirst[0].age).toBe(25);
+
+			const offsetFirst = db.users.sortBy('age').offset(1).limit(2).toArray();
+			expect(offsetFirst).toHaveLength(2);
+			expect(offsetFirst[0].age).toBe(25);
 		});
 
 		test('offset larger than result set returns empty', () => {
@@ -269,9 +359,33 @@ describe('Collection – Query pipeline', () => {
 			expect(result).toHaveLength(2);
 		});
 
-		test('chains with sortBy + limit', () => {
-			const result = db.users.filter((u) => u.active).toArray();
-			expect(result).toHaveLength(3);
+		test('chains with sortBy + limit + offset', () => {
+			// Active users: Cara(22), Alice(25), Daniel(40)
+			const asc = db.users
+				.filter((u) => u.active)
+				.sortBy('age')
+				.limit(2)
+				.offset(1)
+				.toArray();
+			expect(asc.map((u) => u.name)).toEqual(['Alice', 'Daniel']);
+
+			const desc = db.users
+				.filter((u) => u.active)
+				.sortBy('age')
+				.reverse()
+				.limit(1)
+				.toArray();
+			expect(desc.map((u) => u.name)).toEqual(['Daniel']);
+
+			const filteredWhere = db.users
+				.where({ active: true })
+				.filter((u) => u.age >= 25)
+				.sortBy('age')
+				.reverse()
+				.limit(1)
+				.offset(1)
+				.toArray();
+			expect(filteredWhere.map((u) => u.name)).toEqual(['Alice']);
 		});
 	});
 

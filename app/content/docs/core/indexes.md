@@ -32,7 +32,8 @@ const db = ramify.createStore<{ users: Schema<User, 'id'> }>({
 ### Primary Key
 
 Every collection has exactly one primary key. It is always indexed and must be unique. Primary keys
-can be a `string`, `number`, `boolean`, or `Date` (compared by timestamp value).
+can be a `string`, `number`, `boolean`, `Date` (compared by timestamp value), `null`, or
+`undefined`.
 
 ```typescript
 {
@@ -43,8 +44,8 @@ can be a `string`, `number`, `boolean`, or `Date` (compared by timestamp value).
 ### Secondary Indexes
 
 Added via the `indexes` array. Use these for fields you frequently query with `.where()`. Indexed
-fields must be primitive values (`string`, `number`, `boolean`, `Date`). Nested properties are
-supported using dot notation (e.g., `'stats.level'`).
+fields must be primitive values (`string`, `number`, `boolean`, `Date`, `null`, or `undefined`).
+Nested properties are supported using dot notation (e.g., `'stats.level'`).
 
 ```typescript
 {
@@ -62,12 +63,15 @@ role. Nested properties are also supported using dot notation.
 > individual elements; put them in `multiEntry`.
 
 ```typescript
-// Query: Find users with tag 'developer'
-db.users.where('roles').equals(['manager']).toArray();
+// Query: Find users whose 'roles' array contains 'manager'
+db.users.where('roles').anyOf(['manager']).toArray();
 ```
 
 ## Best Practices
 
-- **Index what you query**: If you filter by it with `where()`, index it.
-- **Understand the trade-off**: Indexes speed up reads but slow down writes (every write must update
-  all indexes). Memory impact is minimal since indexes use references, not copies.
+- **Index what you query**: If you filter by it with `where()` or sort with `sortBy()`, index it.
+- **Understand the trade-off**: Indexes speed up reads and sorting, at the cost of extra work on
+  writes (`add`, `put`, and `delete` update all indexes, while `update()` only updates indexes for
+  fields present in `changes` unless the primary key itself changes). Memory overhead is much lower
+  than copying documents because indexes store references, though high-cardinality and `multiEntry`
+  indexes still allocate per-value `Map` buckets and `BTree` keys.

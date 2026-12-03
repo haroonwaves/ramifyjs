@@ -4,10 +4,12 @@ import type {
 	ExecutableStage,
 	LimitedStage,
 	NestedKeyOf,
+	OffsetStage,
 	OrderableStage,
 	WhereStage,
 	WhereStageNested,
 } from '@/types';
+import { BTree } from '@/utils/bTree.js';
 import { getNestedValue } from '@/utils/getNestedValue';
 import { createLazyCloneProxy } from '@/utils/lazyCloneProxy.js';
 import { normalizeKey } from '@/utils/normalizeKey.js';
@@ -35,6 +37,7 @@ export class Query<T = any, PK extends keyof T = keyof T>
 	private limitCount: number | null = null;
 	private offsetCount: number = 0;
 	private whereStage: [Extract<keyof T, string>, WhereStageOperator] | null = null;
+	private filterCallbacks: Array<(document: T) => boolean> = [];
 	private isExact: boolean = true;
 
 	readonly collection: Collection<T, PK>;
@@ -134,6 +137,16 @@ export class Query<T = any, PK extends keyof T = keyof T>
 	}
 
 	sortBy(field: keyof T | NestedKeyOf<T>): OrderableStage<T> {
+		const fieldStr = String(field);
+		if (
+			fieldStr !== String(this.collection.primaryKey) &&
+			!this.collection.indexes.includes(fieldStr) &&
+			!this.collection.multiEntryIndexes.includes(fieldStr)
+		) {
+			throw new Error(
+				`Ramify: Cannot sort by "${fieldStr}". Field is not a primary key or an index.`
+			);
+		}
 		this.orderField = field;
 		return this;
 	}
@@ -148,14 +161,13 @@ export class Query<T = any, PK extends keyof T = keyof T>
 		return this;
 	}
 
-	offset(count: number): LimitedStage<T> {
+	offset(count: number): OffsetStage<T> {
 		this.offsetCount = count;
 		return this;
 	}
 
 	filter(callback: (document: T) => boolean): ExecutableStage<T> {
-		if (!this.results) this.execute();
-		this.results = (this.results || []).filter((element) => callback(element));
+		this.filterCallbacks.push(callback);
 		return this;
 	}
 
@@ -180,9 +192,27 @@ export class Query<T = any, PK extends keyof T = keyof T>
 			whereStage,
 		} = this;
 
+		const hasWhereStage = whereStage !== null;
+		const hasCriteria = Object.keys(criteria as object).length > 0;
+		const orderFieldStr = orderField ? String(orderField) : null;
+
+		// Fast path: stream directly from the B+Tree when sorting an indexed field or primary key
+		if (orderFieldStr && !hasWhereStage && !hasCriteria) {
+			const sortedTree = collection.getSortedKeyTree(orderFieldStr);
+			if (sortedTree) {
+				this.results = this.getDocumentsFromSortedTree(
+					orderFieldStr,
+					sortedTree,
+					orderDirection,
+					offsetCount,
+					limitCount
+				);
+				return;
+			}
+		}
+
 		let documents: T[] = [];
 
-		const hasWhereStage = whereStage !== null;
 		const fields = hasWhereStage ? [whereStage[0]] : Object.keys(criteria as object);
 
 		this.isExact = !hasWhereStage || whereStage?.[1].$equals !== undefined;
@@ -208,6 +238,10 @@ export class Query<T = any, PK extends keyof T = keyof T>
 			documents = documents.filter((document) => this.matchesCriteria(document));
 		}
 
+		for (const callback of this.filterCallbacks) {
+			documents = documents.filter(callback);
+		}
+
 		if (orderField) {
 			const fieldStr = String(orderField);
 			const isNested = fieldStr.includes('.');
@@ -228,6 +262,63 @@ export class Query<T = any, PK extends keyof T = keyof T>
 		if (limitCount !== null) documents = documents.slice(0, limitCount);
 
 		this.results = documents;
+	}
+
+	private getDocumentsFromSortedTree(
+		field: string,
+		tree: BTree<unknown>,
+		direction: 'asc' | 'desc',
+		offset: number,
+		limit: number | null
+	): T[] {
+		const documents: T[] = [];
+		if (limit === 0) return documents;
+
+		const isPrimary = field === String(this.collection.primaryKey);
+		const isMulti = !isPrimary && this.collection.multiEntryIndexes.includes(field);
+		const seenPks = isMulti ? new Set<unknown>() : null;
+		let skipped = 0;
+
+		const pushDoc = (doc: T): boolean => {
+			if (seenPks) {
+				const pk = doc[this.collection.primaryKey];
+				if (seenPks.has(pk)) return true;
+				seenPks.add(pk);
+			}
+			for (const callback of this.filterCallbacks) {
+				if (!callback(doc)) return true;
+			}
+			if (skipped < offset) {
+				skipped++;
+				return true;
+			}
+			documents.push(doc);
+			return limit === null || documents.length < limit;
+		};
+
+		tree.forEach(direction, (key) => {
+			if (isPrimary) {
+				const doc = this.collection.getPrimaryDocument(key) as T | undefined;
+				return doc ? pushDoc(doc) : true;
+			}
+
+			const docMap = this.collection.getIndexBucket(field, key) as Map<unknown, T> | undefined;
+			if (!docMap) return true;
+
+			if (direction === 'asc' || docMap.size === 1) {
+				for (const doc of docMap.values()) {
+					if (!pushDoc(doc)) return false;
+				}
+			} else {
+				const docs = [...docMap.values()];
+				for (let i = docs.length - 1; i >= 0; i--) {
+					if (!pushDoc(docs[i])) return false;
+				}
+			}
+			return true;
+		});
+
+		return documents;
 	}
 
 	private getDocumentsByPrimaryKey(primaryKey: string): T[] {

@@ -30,10 +30,11 @@ const ramify = new Ramify();
 
 ---
 
-### `createStore<S>(storeDefinition)`
+### `createStore<S>(storeDefinition)` / `Ramify.createStore<S>(storeDefinition)`
 
-Defines the database schema and creates collections. This method infers document types and primary
-keys from the schema definition.
+Defines the database schema and creates collections. Can be called as an instance method on
+`new Ramify()` or statically via `Ramify.createStore()`. This method infers document types and
+primary keys from the schema definition.
 
 **Example:**
 
@@ -64,6 +65,7 @@ const db = ramify.createStore<{
   - **`primaryKey`**: `Pk extends keyof T` - The field used as the unique identifier (required)
   - **`indexes`**: `Array<NestedKeyOf<T>>` - Array of fields to be indexed for fast lookups.
   - **`multiEntry`**: `Array<NestedKeyOf<T>>` - Array of array-fields where each element should be
+    indexed individually.
 
 **Returns:** A typed `Store<S>` object where:
 

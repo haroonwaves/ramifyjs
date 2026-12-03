@@ -101,7 +101,7 @@ const db = new Ramify().createStore<{
 }>({
 	users: {
 		primaryKey: 'id',
-		indexes: ['email', 'status', 'stats.level'],
+		indexes: ['email', 'name', 'status', 'stats.level'],
 		multiEntry: ['roles'],
 	},
 	messages: {
@@ -125,7 +125,7 @@ Add documents to your collections:
 ```typescript
 // Add a single user
 db.users.add({
-	id: '1',
+	id: 1,
 	name: 'Alice Johnson',
 	email: 'alice@example.com',
 	age: 28,
@@ -137,7 +137,7 @@ db.users.add({
 // Add multiple users at once
 db.users.bulkAdd([
 	{
-		id: '2',
+		id: 2,
 		name: 'Bob Smith',
 		email: 'bob@example.com',
 		age: 35,
@@ -146,7 +146,7 @@ db.users.bulkAdd([
 		stats: { score: 200, level: 2 },
 	},
 	{
-		id: '3',
+		id: 3,
 		name: 'Charlie Brown',
 		email: 'charlie@example.com',
 		age: 22,
@@ -163,7 +163,7 @@ Query your data using the fluent API:
 
 ```typescript
 // Get a user by ID
-const user = db.users.get('1');
+const user = db.users.get(1);
 
 // Get all users
 const allUsers = db.users.toArray();
@@ -171,8 +171,8 @@ const allUsers = db.users.toArray();
 // Collection filter (use with caution for large datasets)
 const adults = db.users.filter((user) => user.age >= 18).toArray();
 
-// Query with multi-entry index
-const developers = db.users.where('roles').equals(['admin']).toArray();
+// Query with multi-entry index (matches any user whose roles contain 'admin')
+const admins = db.users.where('roles').anyOf(['admin']).toArray();
 
 // Complex queries with sorting and pagination
 const topUsers = db.users
@@ -189,10 +189,10 @@ Update existing documents:
 
 ```typescript
 // Update a single user
-db.users.update('1', { age: 29 });
+db.users.update(1, { age: 29 });
 
 // Update multiple users
-db.users.bulkUpdate(['1', '2'], { age: 29 });
+db.users.bulkUpdate([1, 2], { age: 29 });
 
 // Update via query
 db.users.where({ email: 'alice@example.com' }).modify({ roles: ['admin', 'manager'] });
@@ -204,10 +204,10 @@ Remove documents from collections:
 
 ```typescript
 // Delete a single user
-db.users.delete('1');
+db.users.delete(1);
 
 // Delete multiple users
-db.users.bulkDelete(['1', '2', '3']);
+db.users.bulkDelete([1, 2, 3]);
 
 // Delete via query
 db.users.where('roles').equals(['manager', 'creator']).delete();
@@ -249,8 +249,8 @@ function UserList() {
 
 The component will automatically re-render whenever:
 
-- Users are added, updated, or deleted
-- The query results change
+- Any document in `db.users` is added, updated, deleted, or the collection is cleared
+- Any dependency in `others` changes
 
 ## Next Steps
 

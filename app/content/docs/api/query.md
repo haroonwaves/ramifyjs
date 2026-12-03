@@ -131,7 +131,9 @@ Chain these to sort, paginate, or apply additional filtering.
 ### `sortBy(field)`
 
 Sort results by the specified field in ascending order. Supports both top-level and nested fields
-(using dot notation).
+(using dot notation). The field must be a primary key or an index (throws otherwise). Direct
+`sortBy()` calls stream from a balanced B+Tree index (making `.limit()` queries
+$O(\text{offset} + \text{limit})$), while filtered `where()` queries sort the matching subset.
 
 **Example:**
 
@@ -180,7 +182,8 @@ db.users.where('status').equals('active').limit(10).toArray();
 
 - **`count`**: `number` - Maximum number of results to return
 
-**Returns:** `LimitedStage<T>` - A limited query stage
+**Returns:** `LimitedStage<T>` - A limited query stage (allows `.offset()`, disallows `.sortBy()`
+and duplicate `.limit()`)
 
 ---
 
@@ -198,7 +201,8 @@ db.users.where('status').equals('active').limit(10).offset(10).toArray();
 
 - **`count`**: `number` - Number of results to skip
 
-**Returns:** `LimitedStage<T>` - A limited query stage
+**Returns:** `OffsetStage<T>` - A paginated query stage (allows `.limit()`, disallows `.sortBy()`
+and duplicate `.offset()`)
 
 ---
 
@@ -348,13 +352,15 @@ Available after applying a filter or using `where(criteria)`. Provides:
 
 ### `OrderableStage<T>`
 
-Available after `sortBy()`. Extends `ExecutableStage<T>` with:
+Available after `sortBy()`. Matches `Omit<ExecutableStage<T>, 'sortBy'>` with:
 
 - `reverse()`
 
-### `LimitedStage<T>`
+### `LimitedStage<T>` / `OffsetStage<T>` / `PaginatedStage<T>`
 
-Available after `limit()` or `offset()`. Extends `ExecutableStage<T>`.
+Available after `limit()` or `offset()`. Omits `sortBy()` and prevents calling `limit()` or
+`offset()` twice, while allowing `.limit().offset()` or `.offset().limit()` in either order (plus
+`.filter()` and execution methods).
 
 ---
 
