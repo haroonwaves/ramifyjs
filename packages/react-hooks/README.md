@@ -28,7 +28,7 @@ import { useLiveQuery } from '@ramifyjs/react-hooks';
 import { db } from './db'; // Your Ramify instance
 
 function UserList() {
-	const users = useLiveQuery(() => db.users.toArray(), { collections: [db.users], others: [] });
+	const users = useLiveQuery(() => db.users.toArray(), [db.users]);
 
 	return (
 		<ul>

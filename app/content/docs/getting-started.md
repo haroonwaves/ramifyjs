@@ -228,10 +228,7 @@ function UserList() {
 		.reverse()
 		.limit(10)
 		.toArray(),
-    {
-      collections: [db.users],
-      others: []
-    }
+    [db.users]
   );
 
   return (
@@ -247,7 +244,7 @@ function UserList() {
 The component will automatically re-render whenever:
 
 - Any document in `db.users` is added, updated, deleted, or the collection is cleared
-- Any dependency in `others` changes
+- Any dependency passed in the `deps` array changes (just like `useEffect` / `useMemo`)
 
 ## Next Steps
 
