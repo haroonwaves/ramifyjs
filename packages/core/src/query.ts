@@ -31,7 +31,7 @@ interface CollectionInternal<T, PK extends keyof T> {
 	getSortedKeyTree(field: string): BTree<unknown> | null;
 	getPrimaryDocument(normalizedKey: unknown): T | undefined;
 	getIndexBucket(field: string, normalizedKey: unknown): Map<unknown, T> | undefined;
-	getAllDocuments(): T[];
+	getAllDocuments(): IterableIterator<T>;
 	runBatch<R>(fn: () => R): R;
 	notifyObservers(type: CollectionOperation, keys: Array<T[PK] | undefined>): void;
 }
@@ -231,8 +231,6 @@ export class Query<T = any, PK extends keyof T = keyof T> implements ExecutableS
 			}
 		}
 
-		let documents: T[] = [];
-
 		const fields = hasWhereStage ? [whereStage[0]] : Object.keys(criteria as object);
 
 		this.isExact = !hasWhereStage || whereStage?.[1].$equals !== undefined;
@@ -242,37 +240,71 @@ export class Query<T = any, PK extends keyof T = keyof T> implements ExecutableS
 			(field) => collection.indexes.includes(field) || collection.multiEntryIndexes.includes(field)
 		);
 
+		let candidates: Iterable<T>;
+		let needsMatchCheck = true;
+
 		if (primaryKey) {
-			documents = this.getDocumentsByPrimaryKey(primaryKey); // Query by primary key
+			candidates = this.getDocumentsByPrimaryKey(primaryKey);
 		} else if (indexes.length > 0) {
-			documents = this.getDocumentsByIndexes(indexes); // Query by indexes
-		} else if (Object.keys(criteria as object).length === 0) {
-			documents = this.internal.getAllDocuments(); // Query all docs (for collection.filter(callback))
+			if (hasWhereStage && whereStage[1].$allOf !== undefined) {
+				candidates = this.getAllOfCandidates(whereStage[0], whereStage[1].$allOf);
+				needsMatchCheck =
+					!collection.multiEntryIndexes.includes(whereStage[0]) ||
+					whereStage[1].$allOf.some((v) => v === null || typeof v === 'object');
+			} else {
+				const smallestMap = this.findSmallestMatchingMap(indexes);
+				if (!smallestMap) return [];
+				candidates = smallestMap.values();
+				needsMatchCheck = !this.isExactIndexMatch(fields, indexes[0]);
+			}
+		} else if (!hasCriteria) {
+			candidates = this.internal.getAllDocuments(); // Query all docs (for collection.filter/limit/offset)
+			needsMatchCheck = false;
 		} else {
 			throw new Error('Ramify: No primary key or index fields found for the query');
 		}
 
-		if (hasWhereStage) {
-			documents = documents.filter((document) => this.matchesWhereStage(document));
-		} else if (primaryKey || indexes.length > 0) {
-			documents = documents.filter((document) => this.matchesCriteria(document));
+		const hasFilters = needsMatchCheck || this.filterCallbacks.length > 0;
+		const matchesAll = (doc: T): boolean => {
+			if (
+				needsMatchCheck &&
+				!(hasWhereStage ? this.matchesWhereStage(doc) : this.matchesCriteria(doc))
+			) {
+				return false;
+			}
+			return this.filterCallbacks.length === 0 || this.matchesFilters(doc);
+		};
+
+		// Stream lazily when unsorted + limited so we stop after offset + limit matches
+		if (!orderFieldStr && limitCount !== null) {
+			if (limitCount === 0) return [];
+			const documents: T[] = [];
+			let skipped = 0;
+			for (const doc of candidates) {
+				if (hasFilters && !matchesAll(doc)) continue;
+				if (skipped < offsetCount) {
+					skipped++;
+					continue;
+				}
+				documents.push(doc);
+				if (documents.length >= limitCount) break;
+			}
+			return documents;
 		}
 
-		if (this.filterCallbacks.length > 0) {
-			documents = documents.filter((document) => this.matchesFilters(document));
-		}
+		let documents = Array.isArray(candidates) ? candidates : [...candidates];
+		if (hasFilters) documents = documents.filter(matchesAll);
 
-		if (orderField) {
-			const fieldStr = String(orderField);
-			const isNested = fieldStr.includes('.');
+		if (orderFieldStr) {
+			const isNested = orderFieldStr.includes('.');
 			const isAsc = orderDirection === 'asc';
 			documents.sort((a, b) => {
 				const aRaw = isNested
-					? getNestedValue(a as Record<string, unknown>, fieldStr)
-					: (a as Record<string, unknown>)[fieldStr];
+					? getNestedValue(a as Record<string, unknown>, orderFieldStr)
+					: (a as Record<string, unknown>)[orderFieldStr];
 				const bRaw = isNested
-					? getNestedValue(b as Record<string, unknown>, fieldStr)
-					: (b as Record<string, unknown>)[fieldStr];
+					? getNestedValue(b as Record<string, unknown>, orderFieldStr)
+					: (b as Record<string, unknown>)[orderFieldStr];
 				return isAsc ? compareKeys(aRaw, bRaw) : compareKeys(bRaw, aRaw);
 			});
 		}
@@ -281,6 +313,51 @@ export class Query<T = any, PK extends keyof T = keyof T> implements ExecutableS
 		if (limitCount !== null) documents = documents.slice(0, limitCount);
 
 		return documents;
+	}
+
+	private isExactIndexMatch(fields: string[], indexField: string): boolean {
+		if (this.whereStage) {
+			const [field, op] = this.whereStage;
+			if (op.$equals !== undefined) {
+				return (
+					!this.collection.multiEntryIndexes.includes(field) &&
+					op.$equals !== null &&
+					typeof op.$equals !== 'object'
+				);
+			}
+			return (
+				Array.isArray(op.$anyOf) &&
+				op.$anyOf.every((v) => v !== undefined && v !== null && typeof v !== 'object')
+			);
+		}
+
+		if (fields.length !== 1 || this.collection.multiEntryIndexes.includes(indexField)) return false;
+		const value = (this.criteria as Record<string, unknown>)[indexField];
+		return value !== undefined && value !== null && typeof value !== 'object';
+	}
+
+	private getAllOfCandidates(field: string, values: unknown[]): T[] {
+		if (values.length === 0) return [];
+
+		let smallest: Map<unknown, T> | null = null;
+		const others: Map<unknown, T>[] = [];
+
+		for (const value of values) {
+			const bucket = this.internal.getIndexBucket(field, normalizeKey(value));
+			if (!bucket || bucket.size === 0) return [];
+			if (!smallest || bucket.size < smallest.size) {
+				if (smallest) others.push(smallest);
+				smallest = bucket;
+			} else {
+				others.push(bucket);
+			}
+		}
+
+		const results: T[] = [];
+		for (const [pk, doc] of smallest!) {
+			if (others.every((bucket) => bucket.has(pk))) results.push(doc);
+		}
+		return results;
 	}
 
 	private getDocumentsFromSortedTree(
@@ -353,12 +430,6 @@ export class Query<T = any, PK extends keyof T = keyof T> implements ExecutableS
 		}
 
 		return documents;
-	}
-
-	private getDocumentsByIndexes(indexes: string[]): T[] {
-		const smallestMap = this.findSmallestMatchingMap(indexes);
-		if (!smallestMap) return [];
-		return [...smallestMap.values()];
 	}
 
 	private findSmallestMatchingMap(indexes: string[]): Map<any, T> | null {

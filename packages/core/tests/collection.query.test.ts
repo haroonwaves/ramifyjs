@@ -163,6 +163,20 @@ describe('Collection – Query pipeline', () => {
 			const result = db.users.where('roles').allOf(['admin', 'editor']).toArray();
 			expect(result).toHaveLength(0);
 		});
+
+		test('handles empty, duplicate, and missing-key allOf queries cleanly', () => {
+			expect(db.users.where('roles').allOf([]).toArray()).toHaveLength(0);
+			expect(db.users.where('roles').allOf(['admin', 'missing-role']).toArray()).toHaveLength(0);
+			expect(
+				db.users
+					.where('roles')
+					.allOf(['admin', 'admin'])
+					.toArray()
+					.map((u) => u.name)
+					.sort()
+			).toEqual(['Alice', 'Daniel']);
+			expect(db.users.where('roles').allOf(['admin', 'ops']).limit(1).toArray()).toHaveLength(1);
+		});
 	});
 
 	/* ================================================================== */
@@ -342,6 +356,22 @@ describe('Collection – Query pipeline', () => {
 
 			const offset = db.users.offset(3).toArray();
 			expect(offset).toHaveLength(1);
+		});
+
+		test('streamed index limit and offset work without sortBy', () => {
+			// Active users: Alice(1), Cara(3), Daniel(4)
+			const activeLimited = db.users.where('active').equals(true).limit(2).toArray();
+			expect(activeLimited).toHaveLength(2);
+			expect(activeLimited.every((u) => u.active)).toBe(true);
+
+			const activeOffset = db.users.where('active').equals(true).limit(2).offset(1).toArray();
+			expect(activeOffset).toHaveLength(2);
+
+			const anyOfLimited = db.users.where('roles').anyOf(['admin', 'ops']).limit(2).toArray();
+			// Alice and Daniel match (unique despite Daniel matching both roles)
+			expect(anyOfLimited.map((u) => u.name).sort()).toEqual(['Alice', 'Daniel']);
+
+			expect(db.users.where('active').equals(true).limit(0).toArray()).toEqual([]);
 		});
 	});
 
