@@ -34,28 +34,29 @@ export type Criteria<T> = {
 	[K in NestedKeyOf<T>]?: K extends keyof T ? T[K] : GetNestedType<T, K>;
 };
 
-export type WhereStage<T, K extends keyof T = keyof T> = {
-	anyOf(values: T[K] extends (infer E)[] ? E[] : T[K][]): ExecutableStage<T>;
-	equals(value: T[K]): ExecutableStage<T>;
-	allOf(values: T[K] extends (infer E)[] ? E[] : T[K][]): ExecutableStage<T>;
-};
+type IsAny<T> = 0 extends 1 & T ? true : false;
+
+type ArrayElement<V> =
+	IsAny<V> extends true ? any : NonNullable<V> extends ReadonlyArray<infer E> ? E : never;
+
+type WhereStageForValue<T, V> = {
+	anyOf(values: [ArrayElement<V>] extends [never] ? V[] : ArrayElement<V>[]): ExecutableStage<T>;
+	equals(value: V): ExecutableStage<T>;
+} & ([ArrayElement<V>] extends [never]
+	? unknown
+	: {
+			allOf(values: ArrayElement<V>[]): ExecutableStage<T>;
+		});
+
+export type WhereStage<T, K extends keyof T = keyof T> = WhereStageForValue<T, T[K]>;
 
 // Overload for nested paths using string
-export type WhereStageNested<T, Path extends string> = {
-	anyOf(
-		values: GetNestedType<T, Path> extends (infer E)[] ? E[] : GetNestedType<T, Path>[]
-	): ExecutableStage<T>;
-	equals(value: GetNestedType<T, Path>): ExecutableStage<T>;
-	allOf(
-		values: GetNestedType<T, Path> extends (infer E)[] ? E[] : GetNestedType<T, Path>[]
-	): ExecutableStage<T>;
-};
+export type WhereStageNested<T, Path extends string> = WhereStageForValue<
+	T,
+	GetNestedType<T, Path>
+>;
 
-export type OrderableStage<T> = Omit<ExecutableStage<T>, 'sortBy'> & {
-	reverse(): OrderableStage<T>;
-};
-
-export type PaginatedStage<T> = Omit<ExecutableStage<T>, 'limit' | 'offset' | 'sortBy'>;
+export type PaginatedStage<T> = Omit<ExecutableStage<T>, 'limit' | 'offset' | 'sortBy' | 'filter'>;
 
 export type LimitedStage<T> = PaginatedStage<T> & {
 	offset(count: number): PaginatedStage<T>;
@@ -63,6 +64,12 @@ export type LimitedStage<T> = PaginatedStage<T> & {
 
 export type OffsetStage<T> = PaginatedStage<T> & {
 	limit(count: number): PaginatedStage<T>;
+};
+
+export type SortedStage<T> = Omit<ExecutableStage<T>, 'sortBy' | 'filter'>;
+
+export type OrderableStage<T> = SortedStage<T> & {
+	reverse(): SortedStage<T>;
 };
 
 export type ExecutableStage<T> = {

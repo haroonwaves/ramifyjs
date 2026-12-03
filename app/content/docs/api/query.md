@@ -164,7 +164,8 @@ db.users.where('status').equals('active').sortBy('name').reverse().toArray(); //
 
 **Parameters:** None
 
-**Returns:** `OrderableStage<T>` - An orderable query stage
+**Returns:** `SortedStage<T>` - A reversed query stage (disallows `.sortBy()`, `.filter()`, and
+duplicate `.reverse()`)
 
 ---
 
@@ -350,17 +351,17 @@ Available after applying a filter or using `where(criteria)`. Provides:
 - Modifiers: `sortBy()`, `limit()`, `offset()`, `filter()`
 - Execution: `toArray()`, `first()`, `last()`, `count()`, `delete()`, `modify()`
 
-### `OrderableStage<T>`
+### `OrderableStage<T>` / `SortedStage<T>`
 
-Available after `sortBy()`. Matches `Omit<ExecutableStage<T>, 'sortBy'>` with:
+Available after `sortBy()`. Matches `Omit<ExecutableStage<T>, 'sortBy' | 'filter'>` with:
 
-- `reverse()`
+- `reverse()` (returns `SortedStage<T>`, omitting `reverse()`)
 
 ### `LimitedStage<T>` / `OffsetStage<T>` / `PaginatedStage<T>`
 
-Available after `limit()` or `offset()`. Omits `sortBy()` and prevents calling `limit()` or
-`offset()` twice, while allowing `.limit().offset()` or `.offset().limit()` in either order (plus
-`.filter()` and execution methods).
+Available after `limit()` or `offset()`. Omits `sortBy()` and `filter()`, and prevents calling
+`limit()` or `offset()` twice, while allowing `.limit().offset()` or `.offset().limit()` in either
+order (plus execution methods).
 
 ---
 

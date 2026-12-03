@@ -1,4 +1,4 @@
-import { Collection } from '@/collection.js';
+import { Collection, type CollectionOperation } from '@/collection.js';
 import type {
 	Criteria,
 	ExecutableStage,
@@ -6,10 +6,9 @@ import type {
 	NestedKeyOf,
 	OffsetStage,
 	OrderableStage,
-	WhereStage,
-	WhereStageNested,
+	SortedStage,
 } from '@/types';
-import { BTree } from '@/utils/bTree.js';
+import { BTree, compareKeys } from '@/utils/bTree.js';
 import { getNestedValue } from '@/utils/getNestedValue';
 import { createLazyCloneProxy } from '@/utils/lazyCloneProxy.js';
 import { normalizeKey } from '@/utils/normalizeKey.js';
@@ -28,9 +27,16 @@ type WhereStageOperator = {
 	$allOf?: any[];
 };
 
-export class Query<T = any, PK extends keyof T = keyof T>
-	implements ExecutableStage<T>, WhereStage<T>, WhereStageNested<T, any>
-{
+interface CollectionInternal<T, PK extends keyof T> {
+	getSortedKeyTree(field: string): BTree<unknown> | null;
+	getPrimaryDocument(normalizedKey: unknown): T | undefined;
+	getIndexBucket(field: string, normalizedKey: unknown): Map<unknown, T> | undefined;
+	getAllDocuments(): T[];
+	runBatch<R>(fn: () => R): R;
+	notifyObservers(type: CollectionOperation, keys: Array<T[PK] | undefined>): void;
+}
+
+export class Query<T = any, PK extends keyof T = keyof T> implements ExecutableStage<T> {
 	private results: T[] | null = null;
 	private orderField: keyof T | NestedKeyOf<T> | null = null;
 	private orderDirection: 'asc' | 'desc' = 'asc';
@@ -42,25 +48,18 @@ export class Query<T = any, PK extends keyof T = keyof T>
 
 	readonly collection: Collection<T, PK>;
 	readonly criteria: Criteria<T>;
+	private readonly internal: CollectionInternal<T, PK>;
 
 	constructor(collection: Collection<T, PK>, criteria: Criteria<T> | keyof T | NestedKeyOf<T>) {
 		this.collection = collection;
+		this.internal = collection as unknown as CollectionInternal<T, PK>;
 		this.criteria = typeof criteria === 'object' ? criteria : ({} as Criteria<T>);
-		this.orderField = null;
-		this.orderDirection = 'asc';
-		this.limitCount = null;
-		this.offsetCount = 0;
 
 		if (typeof criteria === 'string') {
-			const criteriaStr = criteria;
-			if (
-				criteriaStr !== String(this.collection.primaryKey) &&
-				!this.collection.indexes.includes(criteriaStr) &&
-				!this.collection.multiEntryIndexes.includes(criteriaStr)
-			) {
+			if (!this.isIndexedField(criteria)) {
 				throw new Error('Ramify: The field is not a primary key or an index');
 			}
-			this.whereStage = [criteriaStr as Extract<keyof T, string>, {}];
+			this.whereStage = [criteria as Extract<keyof T, string>, {}];
 			this.criteria = {} as Criteria<T>;
 		}
 	}
@@ -90,59 +89,69 @@ export class Query<T = any, PK extends keyof T = keyof T>
 	}
 
 	first(): T | undefined {
-		if (!this.results) this.execute();
-		return this.results?.length ? createLazyCloneProxy<T>(this.results[0]) : undefined;
+		const docs = this.results ?? this.runQuery(this.limitCount === 0 ? 0 : 1, this.orderDirection);
+		return docs.length ? createLazyCloneProxy<T>(docs[0]) : undefined;
 	}
 
 	last(): T | undefined {
-		if (!this.results) this.execute();
-		return this.results?.length ? createLazyCloneProxy<T>(this.results.at(-1) as T) : undefined;
+		if (this.results) {
+			return this.results.length ? createLazyCloneProxy<T>(this.results.at(-1) as T) : undefined;
+		}
+		if (this.limitCount === 0) return undefined;
+
+		const orderFieldStr = this.orderField ? String(this.orderField) : null;
+		const canReverseForLast =
+			this.limitCount === null &&
+			this.offsetCount === 0 &&
+			orderFieldStr !== null &&
+			this.whereStage === null &&
+			Object.keys(this.criteria as object).length === 0 &&
+			!this.collection.multiEntryIndexes.includes(orderFieldStr);
+
+		if (canReverseForLast) {
+			const reversed = this.orderDirection === 'asc' ? 'desc' : 'asc';
+			const docs = this.runQuery(1, reversed);
+			return docs.length ? createLazyCloneProxy<T>(docs[0]) : undefined;
+		}
+
+		const docs = this.runQuery(this.limitCount, this.orderDirection);
+		this.results = docs;
+		return docs.length ? createLazyCloneProxy<T>(docs.at(-1) as T) : undefined;
 	}
 
 	toArray(): T[] {
-		if (!this.results) this.execute();
-		return this.results?.map((document) => createLazyCloneProxy<T>(document)) || [];
+		return this.getResults().map((document) => createLazyCloneProxy<T>(document));
 	}
 
 	modify(changes: Partial<T>): (T[PK] | undefined)[] {
-		if (!this.results) this.execute();
-
-		this.collection.batchOperationInProgress = true;
-		const keys: T[PK][] = [];
-		const results = (this.results || []).map((document) => {
-			const key = document[this.collection.primaryKey];
-			keys.push(key as T[PK]);
-			return this.collection.update(key, changes);
-		});
-		this.collection.batchOperationInProgress = false;
-
-		(this.collection as any).observer.notify('update', keys);
-		return results;
+		return this.applyToMatchedDocs('update', (key) => this.collection.update(key, changes));
 	}
 
 	delete(): Array<T[PK] | undefined> {
-		if (!this.results) this.execute();
+		return this.applyToMatchedDocs('delete', (key) => this.collection.delete(key));
+	}
 
-		this.collection.batchOperationInProgress = true;
+	private applyToMatchedDocs(
+		operation: 'update' | 'delete',
+		action: (key: T[PK]) => T[PK] | undefined
+	): Array<T[PK] | undefined> {
+		const docs = this.getResults();
 		const keys: T[PK][] = [];
-		const results = (this.results || []).map((document) => {
-			const key = document[this.collection.primaryKey];
-			keys.push(key as T[PK]);
-			return this.collection.delete(key);
-		});
-		this.collection.batchOperationInProgress = false;
+		const results = this.internal.runBatch(() =>
+			docs.map((document) => {
+				const key = document[this.collection.primaryKey as PK];
+				keys.push(key);
+				return action(key);
+			})
+		);
 
-		(this.collection as any).observer.notify('delete', keys);
+		this.internal.notifyObservers(operation, keys);
 		return results;
 	}
 
 	sortBy(field: keyof T | NestedKeyOf<T>): OrderableStage<T> {
 		const fieldStr = String(field);
-		if (
-			fieldStr !== String(this.collection.primaryKey) &&
-			!this.collection.indexes.includes(fieldStr) &&
-			!this.collection.multiEntryIndexes.includes(fieldStr)
-		) {
+		if (!this.isIndexedField(fieldStr)) {
 			throw new Error(
 				`Ramify: Cannot sort by "${fieldStr}". Field is not a primary key or an index.`
 			);
@@ -151,7 +160,7 @@ export class Query<T = any, PK extends keyof T = keyof T>
 		return this;
 	}
 
-	reverse(): OrderableStage<T> {
+	reverse(): SortedStage<T> {
 		this.orderDirection = 'desc';
 		return this;
 	}
@@ -172,25 +181,37 @@ export class Query<T = any, PK extends keyof T = keyof T>
 	}
 
 	each(callback: (document: T) => void): void {
-		if (!this.results) this.execute();
-		(this.results || []).forEach((element) => callback(createLazyCloneProxy<T>(element) as T));
+		this.getResults().forEach((element) => callback(createLazyCloneProxy<T>(element) as T));
 	}
 
 	count(): number {
-		if (!this.results) this.execute();
-		return this.results?.length || 0;
+		return this.getResults().length;
 	}
 
-	private execute(): void {
-		const {
-			criteria,
-			collection,
-			orderField,
-			orderDirection,
-			offsetCount,
-			limitCount,
-			whereStage,
-		} = this;
+	private isIndexedField(field: string): boolean {
+		return (
+			field === String(this.collection.primaryKey) ||
+			this.collection.indexes.includes(field) ||
+			this.collection.multiEntryIndexes.includes(field)
+		);
+	}
+
+	private matchesFilters(document: T): boolean {
+		for (const callback of this.filterCallbacks) {
+			if (!callback(createLazyCloneProxy<T>(document) as T)) return false;
+		}
+		return true;
+	}
+
+	private getResults(): T[] {
+		if (!this.results) {
+			this.results = this.runQuery(this.limitCount, this.orderDirection);
+		}
+		return this.results;
+	}
+
+	private runQuery(limitCount: number | null, orderDirection: 'asc' | 'desc'): T[] {
+		const { criteria, collection, orderField, offsetCount, whereStage } = this;
 
 		const hasWhereStage = whereStage !== null;
 		const hasCriteria = Object.keys(criteria as object).length > 0;
@@ -198,16 +219,15 @@ export class Query<T = any, PK extends keyof T = keyof T>
 
 		// Fast path: stream directly from the B+Tree when sorting an indexed field or primary key
 		if (orderFieldStr && !hasWhereStage && !hasCriteria) {
-			const sortedTree = collection.getSortedKeyTree(orderFieldStr);
+			const sortedTree = this.internal.getSortedKeyTree(orderFieldStr);
 			if (sortedTree) {
-				this.results = this.getDocumentsFromSortedTree(
+				return this.getDocumentsFromSortedTree(
 					orderFieldStr,
 					sortedTree,
 					orderDirection,
 					offsetCount,
 					limitCount
 				);
-				return;
 			}
 		}
 
@@ -227,7 +247,7 @@ export class Query<T = any, PK extends keyof T = keyof T>
 		} else if (indexes.length > 0) {
 			documents = this.getDocumentsByIndexes(indexes); // Query by indexes
 		} else if (Object.keys(criteria as object).length === 0) {
-			documents = [...(collection as any).data.values()]; // Query all docs (for collection.filter(callback))
+			documents = this.internal.getAllDocuments(); // Query all docs (for collection.filter(callback))
 		} else {
 			throw new Error('Ramify: No primary key or index fields found for the query');
 		}
@@ -238,30 +258,29 @@ export class Query<T = any, PK extends keyof T = keyof T>
 			documents = documents.filter((document) => this.matchesCriteria(document));
 		}
 
-		for (const callback of this.filterCallbacks) {
-			documents = documents.filter((document) => callback(createLazyCloneProxy<T>(document) as T));
+		if (this.filterCallbacks.length > 0) {
+			documents = documents.filter((document) => this.matchesFilters(document));
 		}
 
 		if (orderField) {
 			const fieldStr = String(orderField);
 			const isNested = fieldStr.includes('.');
+			const isAsc = orderDirection === 'asc';
 			documents.sort((a, b) => {
-				const aValue = isNested
-					? (getNestedValue(a as Record<string, unknown>, fieldStr) as any)
-					: (a as any)[fieldStr];
-				const bValue = isNested
-					? (getNestedValue(b as Record<string, unknown>, fieldStr) as any)
-					: (b as any)[fieldStr];
-				if (aValue < bValue) return orderDirection === 'asc' ? -1 : 1;
-				if (aValue > bValue) return orderDirection === 'asc' ? 1 : -1;
-				return 0;
+				const aRaw = isNested
+					? getNestedValue(a as Record<string, unknown>, fieldStr)
+					: (a as Record<string, unknown>)[fieldStr];
+				const bRaw = isNested
+					? getNestedValue(b as Record<string, unknown>, fieldStr)
+					: (b as Record<string, unknown>)[fieldStr];
+				return isAsc ? compareKeys(aRaw, bRaw) : compareKeys(bRaw, aRaw);
 			});
 		}
 
 		if (offsetCount) documents = documents.slice(offsetCount);
 		if (limitCount !== null) documents = documents.slice(0, limitCount);
 
-		this.results = documents;
+		return documents;
 	}
 
 	private getDocumentsFromSortedTree(
@@ -285,9 +304,7 @@ export class Query<T = any, PK extends keyof T = keyof T>
 				if (seenPks.has(pk)) return true;
 				seenPks.add(pk);
 			}
-			for (const callback of this.filterCallbacks) {
-				if (!callback(createLazyCloneProxy<T>(doc) as T)) return true;
-			}
+			if (!this.matchesFilters(doc)) return true;
 			if (skipped < offset) {
 				skipped++;
 				return true;
@@ -298,11 +315,11 @@ export class Query<T = any, PK extends keyof T = keyof T>
 
 		tree.forEach(direction, (key) => {
 			if (isPrimary) {
-				const doc = this.collection.getPrimaryDocument(key) as T | undefined;
+				const doc = this.internal.getPrimaryDocument(key);
 				return doc ? pushDoc(doc) : true;
 			}
 
-			const docMap = this.collection.getIndexBucket(field, key) as Map<unknown, T> | undefined;
+			const docMap = this.internal.getIndexBucket(field, key);
 			if (!docMap) return true;
 
 			if (direction === 'asc' || docMap.size === 1) {
@@ -324,15 +341,14 @@ export class Query<T = any, PK extends keyof T = keyof T>
 	private getDocumentsByPrimaryKey(primaryKey: string): T[] {
 		const documents: T[] = [];
 		const key = this.getFieldValue(primaryKey);
-		const data = (this.collection as any).data;
 
 		if (Array.isArray(key)) {
 			for (const value of key as T[PK][]) {
-				const document = data.get(normalizeKey(value)) as T;
+				const document = this.internal.getPrimaryDocument(normalizeKey(value));
 				if (document) documents.push(document);
 			}
 		} else if (key !== undefined) {
-			const document = data.get(normalizeKey(key)) as T;
+			const document = this.internal.getPrimaryDocument(normalizeKey(key));
 			if (document) documents.push(document);
 		}
 
@@ -353,7 +369,6 @@ export class Query<T = any, PK extends keyof T = keyof T>
 			if (indexValue === undefined) continue;
 
 			const currentMap = this.getMatchingMapForField(index, indexValue);
-			if (!currentMap) continue;
 			if (!smallestMap || currentMap.size < smallestMap.size) smallestMap = currentMap;
 		}
 
@@ -361,18 +376,17 @@ export class Query<T = any, PK extends keyof T = keyof T>
 	}
 
 	private getMatchingMapForField(index: string, indexValue: any): Map<any, T> {
-		const indexMaps = (this.collection as any).indexMaps;
-
 		if (Array.isArray(indexValue)) {
 			const combinedMap = new Map<any, T>();
 			for (const value of indexValue) {
-				const matches = indexMaps[index]?.get(normalizeKey(value)) || new Map();
-				for (const [idx, document] of matches) combinedMap.set(idx, document as T);
+				const matches = this.internal.getIndexBucket(index, normalizeKey(value));
+				if (!matches) continue;
+				for (const [idx, document] of matches) combinedMap.set(idx, document);
 			}
 			return combinedMap;
 		}
 
-		return indexMaps[index]?.get(normalizeKey(indexValue)) || new Map();
+		return this.internal.getIndexBucket(index, normalizeKey(indexValue)) ?? new Map<unknown, T>();
 	}
 
 	private getFieldValue(field: string): any {
