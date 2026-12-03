@@ -168,10 +168,16 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 			changes[this.primaryKey] !== undefined && normalizeKey(changes[this.primaryKey]) !== normKey;
 
 		if (isPrimaryKeyUpdate) {
+			const nextRawKey = changes[this.primaryKey];
 			assert(
-				isPrimitive(changes[this.primaryKey]),
-				`Ramify: Primary key "${String(this.primaryKey)}" must be a primitive value (string, number, boolean, Date). Got ${typeof changes[this.primaryKey]}.`
+				isPrimitive(nextRawKey),
+				`Ramify: Primary key "${String(this.primaryKey)}" must be a primitive value (string, number, boolean, Date). Got ${typeof nextRawKey}.`
 			);
+			if (this.data.has(normalizeKey(nextRawKey))) {
+				throw new Error(
+					`Ramify: Document with primary key ${String(nextRawKey)} already exists in the collection`
+				);
+			}
 		}
 
 		const affectedIndexes: string[] = [];
