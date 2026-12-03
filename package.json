@@ -35,7 +35,7 @@
 		"type-check": "pnpm -r type-check",
 		"publish:packages": "pnpm -r publish --access public",
 		"version:bump": "pnpm version patch --recursive --no-git-tag-version",
-		"test": "pnpm -r test",
+		"test": "pnpm --workspace-concurrency=1 -r test",
 		"benchmark": "pnpm -r benchmark"
 	},
 	"devDependencies": {
