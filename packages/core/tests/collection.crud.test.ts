@@ -215,6 +215,25 @@ describe('Collection – CRUD operations', () => {
 			expect(db.users.get(11)!.name).toBe('Temp');
 		});
 
+		test('throws and leaves store untouched when re-keying to an occupied primary key', () => {
+			seedUsers(db);
+			const events: string[] = [];
+			db.users.subscribe((type) => {
+				events.push(type);
+			});
+
+			expect(() => db.users.update(1, { id: 2, name: 'Collision' })).toThrow(
+				'already exists in the collection'
+			);
+
+			expect(db.users.get(1)!.name).toBe('Alice');
+			expect(db.users.get(2)!.name).toBe('Bob');
+			expect(db.users.where('name').equals('Alice').count()).toBe(1);
+			expect(db.users.where('name').equals('Bob').count()).toBe(1);
+			expect(db.users.where('name').equals('Collision').count()).toBe(0);
+			expect(events).toEqual([]);
+		});
+
 		test('returns undefined when updating a non-existent key', () => {
 			seedUsers(db);
 			expect(db.users.update(9999, { name: 'Ghost' })).toBeUndefined();
