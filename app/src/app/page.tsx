@@ -20,7 +20,7 @@ export default function Home() {
 		description:
 			'Fast, zero-dependency in-memory database for TypeScript, React, Edge, and Node.js. Features B+Tree indexes, fluent range queries, lazy immutability, and synchronous live hooks.',
 		url: 'https://ramifyjs.haroonwaves.com',
-		softwareVersion: '1.0.1',
+		softwareVersion: '1.0.2',
 		programmingLanguage: 'TypeScript',
 		keywords:
 			'in-memory database, typescript database, reactive database, btree index, useLiveQuery, react live query, ramifyjs',
@@ -82,7 +82,7 @@ export default function Home() {
 						<div className="mx-auto mt-16 grid max-w-4xl grid-cols-2 gap-6 border-t border-border/40 pt-8 sm:grid-cols-4 sm:gap-8">
 							{[
 								{ value: '0', label: 'Dependencies' },
-								{ value: '<5KB', label: 'Minified' },
+								{ value: '<10 KB', label: 'Gzipped' },
 								{ value: '100%', label: 'TypeScript' },
 								{ value: 'O(log N)', label: 'B+Tree Indexed' },
 							].map((stat) => (

@@ -12,6 +12,8 @@ safety, and standard React dependency arrays.
 
 [@ramifyjs/core →](https://www.npmjs.com/package/@ramifyjs/core)
 
+[GitHub →](https://github.com/haroonwaves/ramifyjs)
+
 ## Install
 
 ```bash

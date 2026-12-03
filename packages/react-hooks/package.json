@@ -1,6 +1,7 @@
 {
 	"name": "@ramifyjs/react-hooks",
-	"version": "1.0.1",
+	"version": "1.0.2",
+	"sideEffects": false,
 	"main": "./dist/index.cjs",
 	"module": "./dist/index.js",
 	"types": "./dist/index.d.ts",
@@ -34,6 +35,15 @@
 	],
 	"author": "Haroon (https://github.com/haroonwaves)",
 	"license": "MIT",
+	"homepage": "https://ramifyjs.haroonwaves.com/docs/api/react-hooks",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/haroonwaves/ramifyjs.git",
+		"directory": "packages/react-hooks"
+	},
+	"bugs": {
+		"url": "https://github.com/haroonwaves/ramifyjs/issues"
+	},
 	"scripts": {
 		"build": "tsup src/index.ts --format cjs,esm --dts",
 		"type-check": "tsc --noEmit",

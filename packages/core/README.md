@@ -15,6 +15,8 @@ prefix queries, lazy-clone immutability, and observable collections in a zero-de
 
 [@ramifyjs/react-hooks →](https://www.npmjs.com/package/@ramifyjs/react-hooks)
 
+[GitHub →](https://github.com/haroonwaves/ramifyjs)
+
 ## Install
 
 ```bash
