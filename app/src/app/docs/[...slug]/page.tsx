@@ -42,6 +42,13 @@ export function generateStaticParams() {
 	});
 }
 
+const BASE_URL = 'https://ramifyjs.haroonwaves.com';
+const OG_IMAGE_URL = `${BASE_URL}/og-image.png`;
+const DEFAULT_DOC_DESCRIPTION =
+	'Documentation for Ramify JS — a reactive, TypeScript-first in-memory database with B+Tree indexes, range queries, and live React hooks.';
+
+export const dynamicParams = false;
+
 export async function generateMetadata({
 	params,
 }: {
@@ -63,13 +70,14 @@ export async function generateMetadata({
 		};
 	}
 
+	const description = blog.metadata.description || DEFAULT_DOC_DESCRIPTION;
+
 	return {
-		title: `${blog.metadata.title} | Ramify JS`,
-		description:
-			blog.metadata.description ||
-			'Learn how to use Ramify JS, a lightweight in-memory database for JavaScript applications.',
+		title: blog.metadata.title,
+		description,
 		keywords: [
 			'ramifyjs',
+			'typescript database',
 			'javascript database',
 			'in-memory database',
 			'documentation',
@@ -80,19 +88,24 @@ export async function generateMetadata({
 		},
 		openGraph: {
 			title: `${blog.metadata.title} | Ramify JS Documentation`,
-			description:
-				blog.metadata.description ||
-				'Learn how to use Ramify JS, a lightweight in-memory database for JavaScript applications.',
+			description,
 			type: 'article',
 			publishedTime: blog.metadata.date,
-			url: `https://ramifyjs.haroonwaves.com/docs/${slugPath}`,
+			url: `${BASE_URL}/docs/${slugPath}`,
+			images: [
+				{
+					url: OG_IMAGE_URL,
+					width: 1200,
+					height: 630,
+					alt: `${blog.metadata.title} | Ramify JS Documentation`,
+				},
+			],
 		},
 		twitter: {
-			card: 'summary',
+			card: 'summary_large_image',
 			title: `${blog.metadata.title} | Ramify JS`,
-			description:
-				blog.metadata.description ||
-				'Learn how to use Ramify JS, a lightweight in-memory database for JavaScript applications.',
+			description,
+			images: [OG_IMAGE_URL],
 		},
 	};
 }
@@ -110,8 +123,37 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
 
 	if (!doc) notFound();
 
+	const breadcrumbData = {
+		'@context': 'https://schema.org',
+		'@type': 'BreadcrumbList',
+		itemListElement: [
+			{
+				'@type': 'ListItem',
+				position: 1,
+				name: 'Home',
+				item: BASE_URL,
+			},
+			{
+				'@type': 'ListItem',
+				position: 2,
+				name: 'Documentation',
+				item: `${BASE_URL}/docs`,
+			},
+			{
+				'@type': 'ListItem',
+				position: 3,
+				name: doc.metadata.title,
+				item: `${BASE_URL}/docs/${slugPath}`,
+			},
+		],
+	};
+
 	return (
 		<article className="space-y-8">
+			<script
+				type="application/ld+json"
+				dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbData) }}
+			/>
 			<ContentRenderer
 				body={doc.body}
 				metadata={doc.metadata}

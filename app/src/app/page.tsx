@@ -1,18 +1,8 @@
-'use client';
-
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import {
-	Code2,
-	Sparkles,
-	ArrowRight,
-	Github,
-	Terminal,
-	Timer,
-	Activity,
-	Search,
-} from 'lucide-react';
-import Image from 'next/image';
+import { Code2, Sparkles, ArrowRight, Terminal, Timer, Activity, Search } from 'lucide-react';
+import { CodeExample } from '@/components/code-example';
+import { InstallCommand } from '@/components/install-command';
 
 export default function Home() {
 	// Structured data for SEO
@@ -28,12 +18,12 @@ export default function Home() {
 			priceCurrency: 'USD',
 		},
 		description:
-			'Lightweight, reactive in-memory database for JavaScript. Perfect for client-side apps, edge runtimes, and Node.js.',
+			'Fast, zero-dependency in-memory database for TypeScript, React, Edge, and Node.js. Features B+Tree indexes, fluent range queries, lazy immutability, and synchronous live hooks.',
 		url: 'https://ramifyjs.haroonwaves.com',
 		softwareVersion: '0.0.4',
 		programmingLanguage: 'TypeScript',
 		keywords:
-			'in-memory database, javascript database, js database, ramifyjs, client-side database, reactive database',
+			'in-memory database, typescript database, reactive database, btree index, useLiveQuery, react live query, ramifyjs',
 		author: {
 			'@type': 'Organization',
 			name: 'Haroon',
@@ -54,93 +44,55 @@ export default function Home() {
 				<div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-size-[24px_24px] mask-[radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_110%)]" />
 			</div>
 
-			{/* Premium Background: Floating Orbs & Grain */}
+			{/* Subtle Monochrome Top Spotlight */}
 			<div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-				{/* Noise/Grain Overlay */}
-				<div
-					className="absolute inset-0 opacity-[0.015] sm:opacity-[0.03] mix-blend-overlay"
-					style={{
-						backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`,
-					}}
-				/>
-
-				{/* Animated Orbs - Reduced/Hidden on mobile */}
-				<div className="absolute -top-[10%] left-[10%] h-[300px] w-[300px] sm:h-[500px] sm:w-[500px] animate-blob rounded-full bg-blue-500/5 sm:bg-blue-500/10 blur-[80px] sm:blur-[120px] filter" />
-				<div className="absolute top-[20%] -right-[5%] hidden sm:block h-[600px] w-[600px] animate-blob rounded-full bg-purple-500/10 blur-[120px] filter [animation-delay:2s]" />
-				<div className="absolute -bottom-[10%] left-[20%] hidden sm:block h-[500px] w-[500px] animate-blob rounded-full bg-orange-500/10 blur-[120px] filter [animation-delay:4s]" />
-				<div className="absolute bottom-[10%] right-[10%] h-[300px] w-[300px] sm:h-[400px] sm:w-[400px] animate-blob rounded-full bg-emerald-500/5 sm:bg-emerald-500/10 blur-[80px] sm:blur-[120px] filter [animation-delay:6s]" />
+				<div className="absolute inset-0 bg-[radial-gradient(ellipse_75%_45%_at_50%_-10%,rgba(0,0,0,0.04),transparent)] dark:bg-[radial-gradient(ellipse_75%_45%_at_50%_-10%,rgba(255,255,255,0.08),transparent)]" />
 			</div>
 
 			<main className="relative z-10">
 				{/* Hero Section */}
-				<section className="px-6 py-24 sm:py-40 lg:px-8">
-					<div className="mx-auto max-w-4xl">
+				<section className="px-6 pt-16 pb-20 sm:pt-24 sm:pb-28 lg:px-8">
+					<div className="mx-auto max-w-5xl">
 						<div className="mb-8 flex justify-center">
 							<div className="group relative inline-flex items-center gap-2 rounded-full border border-border/60 bg-background/50 px-4 py-1.5 text-xs font-medium text-muted-foreground backdrop-blur-sm transition-all hover:border-foreground/20 hover:bg-background/80">
 								<Sparkles className="h-3.5 w-3.5 transition-transform group-hover:rotate-12" />
 								<span className="bg-linear-to-r from-foreground to-foreground/60 bg-clip-text text-transparent">
-									Lightweight • In-Memory • Reactive
+									Built for Browser, Edge &amp; Node.js
 								</span>
 							</div>
 						</div>
 
-						<h1 className="mb-8 text-center text-6xl font-bold tracking-tighter sm:text-7xl lg:text-8xl">
-							<span className="inline-block bg-linear-to-b from-foreground to-foreground/40 bg-clip-text text-transparent">
-								Ramify JS
+						<h1 className="mb-7 text-center text-4xl font-bold leading-[1.2] tracking-tight sm:text-5xl lg:text-6xl">
+							<span className="inline-block pb-2 bg-linear-to-b from-foreground to-foreground/60 bg-clip-text text-transparent">
+								Reactive In-Memory Database
+								<br className="hidden sm:inline" /> for JavaScript &amp; TypeScript
 							</span>
 						</h1>
 
-						<p className="mb-6 text-center text-xl font-medium text-foreground/90 sm:text-2xl lg:text-3xl">
-							Reactive, in-memory database for{' '}
-							<span className="relative inline-block">
-								<span className="relative z-10 bg-linear-to-r from-foreground to-foreground/60 bg-clip-text text-transparent">
-									in-process JS applications
-								</span>
-								<span className="absolute -bottom-1 left-0 h-[2px] w-full bg-linear-to-r from-foreground/40 to-transparent" />
-							</span>
+						<p className="mx-auto mb-11 max-w-2xl text-center text-base leading-relaxed text-muted-foreground sm:text-lg">
+							Indexed B+Tree queries, lazy immutability, and synchronous React live hooks—without
+							manual array filters or async IndexedDB overhead.
 						</p>
 
-						<p className="mx-auto mb-12 max-w-2xl text-center text-base leading-relaxed text-muted-foreground sm:text-lg">
-							The lightweight data engine for client-side apps, edge runtimes, and Node.js services.
-							Type-safe, dependency-free, and environment-agnostic.
-						</p>
-
-						<div className="flex flex-wrap items-center justify-center gap-4">
-							<Link href="/docs/getting-started">
-								<Button
-									size="lg"
-									className="group cursor-pointer gap-2 bg-foreground px-8 py-6 text-base font-medium text-background transition-all hover:scale-105 hover:shadow-[0_0_40px_rgba(0,0,0,0.1)] dark:hover:shadow-[0_0_40px_rgba(255,255,255,0.1)]"
-								>
-									Get Started
-									<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-								</Button>
-							</Link>
-							<Link href="https://github.com/haroonwaves/ramifyjs" target="_blank">
-								<Button
-									size="lg"
-									variant="outline"
-									className="group cursor-pointer gap-2 border border-gray-300 bg-background/50 px-8 py-6 text-base font-medium backdrop-blur-sm transition-all hover:scale-105 hover:border-foreground/40 hover:bg-background/80"
-								>
-									<Github className="h-4 w-4 transition-transform group-hover:rotate-12" />
-									GitHub
-								</Button>
-							</Link>
+						<div className="flex justify-center">
+							<InstallCommand />
 						</div>
 
 						{/* Stats */}
-						<div className="mt-20 grid grid-cols-3 gap-8 border-y border-border/40 py-8">
-							<div className="text-center">
-								<div className="mb-1 text-3xl font-bold tracking-tight">0</div>
-								<div className="text-sm text-muted-foreground">Dependencies</div>
-							</div>
-							<div className="text-center">
-								<div className="mb-1 text-3xl font-bold tracking-tight">&lt;5KB</div>
-								<div className="text-sm text-muted-foreground">Minified</div>
-							</div>
-							<div className="text-center">
-								<div className="mb-1 text-3xl font-bold tracking-tight">100%</div>
-								<div className="text-sm text-muted-foreground">TypeScript</div>
-							</div>
+						<div className="mx-auto mt-16 grid max-w-4xl grid-cols-2 gap-6 border-t border-border/40 pt-8 sm:grid-cols-4 sm:gap-8">
+							{[
+								{ value: '0', label: 'Dependencies' },
+								{ value: '<5KB', label: 'Minified' },
+								{ value: '100%', label: 'TypeScript' },
+								{ value: 'O(log N)', label: 'B+Tree Indexed' },
+							].map((stat) => (
+								<div key={stat.label} className="text-center">
+									<div className="text-lg font-semibold tracking-tight sm:text-xl">
+										{stat.value}
+									</div>
+									<div className="mt-1 text-xs text-muted-foreground">{stat.label}</div>
+								</div>
+							))}
 						</div>
 					</div>
 				</section>
@@ -160,38 +112,39 @@ export default function Home() {
 							{[
 								{
 									icon: Timer,
-									title: 'No Event Loop Delays',
+									title: 'Synchronous Execution',
 									description:
-										'100x faster than async databases. Synchronous, in-process execution removes event loop overhead entirely.',
+										'Sub-millisecond reads with zero async/await, event loop hops, or IndexedDB IPC overhead.',
 								},
 								{
 									icon: Activity,
-									title: 'Live Query Observation',
+									title: 'Live React Queries',
 									description:
-										'Observable queries with optional React hooks for automatic UI updates.',
+										'Subscribe via useSyncExternalStore with standard React dependency arrays—StrictMode and SSR safe.',
 								},
 								{
 									icon: Code2,
-									title: 'TypeScript-First',
+									title: 'Type-Safe Schemas',
 									description:
-										'Full type safety with intelligent autocomplete. Catch errors at compile time, not runtime.',
+										'Define stores with defineCollection for full autocomplete and inference—including nested object paths.',
 								},
 								{
 									icon: Sparkles,
-									title: 'Powerful Queries',
-									description: 'Fluent API with filtering, sorting, pagination. Query like a pro.',
+									title: 'B+Tree Range & Prefix Queries',
+									description:
+										'Fluent where(), between(), startsWith(), filter(), and fast sorted pagination with sortBy().',
 								},
 								{
 									icon: Search,
-									title: 'Indexed Collections',
+									title: 'Indexed & Lazy-Immutable',
 									description:
-										'Create indexes for lightning-fast lookups. Support for multi-entry indexes on array fields.',
+										'Index scalar fields, Dates, nested paths, and arrays (multiEntry) while lazy-clone proxies protect stored data.',
 								},
 								{
 									icon: Terminal,
 									title: 'Zero Dependencies',
 									description:
-										'Minimal footprint with no external dependencies. Just pure, efficient JavaScript.',
+										'Pure TypeScript with no external runtime dependencies—runs identically in browsers, edge workers, and Node.js.',
 								},
 							].map((feature, index) => (
 								<div
@@ -275,10 +228,10 @@ export default function Home() {
 					<div className="mx-auto max-w-7xl">
 						<div className="mb-12 text-center">
 							<h2 className="mb-4 text-4xl font-bold tracking-tight sm:text-5xl">
-								Client vs Server
+								How Ramify JS Compares
 							</h2>
 							<p className="text-lg text-muted-foreground">
-								Understand how Ramify JS works in different environments
+								Database-grade indexing and queries with in-memory synchronous speed
 							</p>
 						</div>
 
@@ -287,35 +240,56 @@ export default function Home() {
 								<table className="w-full">
 									<thead>
 										<tr className="border-b border-border/60">
-											<th className="px-6 py-4 text-left text-sm font-semibold">Feature</th>
-											<th className="px-6 py-4 text-left text-sm font-semibold">Client-Side</th>
-											<th className="px-6 py-4 text-left text-sm font-semibold">Server-Side</th>
+											<th className="px-6 py-4 text-left text-sm font-semibold">Capability</th>
+											<th className="px-6 py-4 text-left text-sm font-semibold">
+												Plain Arrays / Maps
+											</th>
+											<th className="px-6 py-4 text-left text-sm font-semibold">
+												IndexedDB / Dexie
+											</th>
+											<th className="px-6 py-4 text-left text-sm font-semibold">Ramify JS</th>
 										</tr>
 									</thead>
 									<tbody className="divide-y divide-border/40">
 										<tr className="transition-colors">
-											<td className="px-6 py-4 font-medium">Primary Use</td>
-											<td className="px-6 py-4 text-muted-foreground">
-												App Data, Offline-capable state
-											</td>
-											<td className="px-6 py-4 text-muted-foreground">
-												Caching, Data Transformations
+											<td className="px-6 py-4 font-medium">Execution</td>
+											<td className="px-6 py-4 text-muted-foreground">Synchronous (O(N) scans)</td>
+											<td className="px-6 py-4 text-muted-foreground">Async (IPC overhead)</td>
+											<td className="px-6 py-4 font-medium text-foreground">
+												Synchronous (O(log N) / O(K))
 											</td>
 										</tr>
 										<tr className="transition-colors">
-											<td className="px-6 py-4 font-medium">Lifecycle</td>
-											<td className="px-6 py-4 text-muted-foreground">Session-long</td>
-											<td className="px-6 py-4 text-muted-foreground">Request or Process-scoped</td>
+											<td className="px-6 py-4 font-medium">Indexes &amp; Ranges</td>
+											<td className="px-6 py-4 text-muted-foreground">Manual bookkeeping</td>
+											<td className="px-6 py-4 text-muted-foreground">Indexed (async)</td>
+											<td className="px-6 py-4 font-medium text-foreground">
+												B+Tree, nested &amp; multiEntry
+											</td>
 										</tr>
 										<tr className="transition-colors">
 											<td className="px-6 py-4 font-medium">Reactivity</td>
-											<td className="px-6 py-4 text-muted-foreground">Real-time (Hooks)</td>
-											<td className="px-6 py-4 text-muted-foreground">Event-driven (Observers)</td>
+											<td className="px-6 py-4 text-muted-foreground">Manual wiring</td>
+											<td className="px-6 py-4 text-muted-foreground">Observable (async)</td>
+											<td className="px-6 py-4 font-medium text-foreground">
+												Observers &amp; useLiveQuery
+											</td>
 										</tr>
 										<tr className="transition-colors">
-											<td className="px-6 py-4 font-medium">Durability</td>
-											<td className="px-6 py-4 text-muted-foreground">Pluggable (via Events)</td>
-											<td className="px-6 py-4 text-muted-foreground">Pluggable (via Events)</td>
+											<td className="px-6 py-4 font-medium">Immutability</td>
+											<td className="px-6 py-4 text-muted-foreground">Shared mutable refs</td>
+											<td className="px-6 py-4 text-muted-foreground">Structured clone</td>
+											<td className="px-6 py-4 font-medium text-foreground">
+												Lazy-clone proxies on read
+											</td>
+										</tr>
+										<tr className="transition-colors">
+											<td className="px-6 py-4 font-medium">Persistence</td>
+											<td className="px-6 py-4 text-muted-foreground">In-memory</td>
+											<td className="px-6 py-4 text-muted-foreground">Built-in disk storage</td>
+											<td className="px-6 py-4 font-medium text-foreground">
+												In-memory + pluggable via events
+											</td>
 										</tr>
 									</tbody>
 								</table>
@@ -334,47 +308,65 @@ export default function Home() {
 							</p>
 						</div>
 
-						<div className="rounded-lg border border-border/70">
-							<Image
-								className="h-auto w-full rounded-lg dark:hidden"
-								src="/example-light.png"
-								alt="Example"
-								width={1024}
-								height={1000}
-							/>
-							<Image
-								className="hidden h-auto w-full rounded-lg dark:block"
-								src="/example-dark.png"
-								alt="Example"
-								width={1024}
-								height={1000}
-							/>
-						</div>
+						<CodeExample />
 					</div>
 				</section>
 
 				{/* CTA Section */}
-				<section className="px-6 py-24 lg:px-8">
-					<div className="mx-auto max-w-4xl">
-						<div className="relative overflow-hidden rounded-3xl border border-border/60 bg-linear-to-br from-background/80 to-background/40 p-12 text-center backdrop-blur-sm sm:p-16">
-							<div className="absolute left-1/2 top-1/2 h-[300px] w-[300px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/5 blur-3xl" />
-							<div className="relative">
-								<h2 className="mb-4 text-4xl font-bold tracking-tight sm:text-5xl">
-									Ready to get started?
+				<section className="px-6 pt-16 pb-24 lg:px-8">
+					<div className="mx-auto max-w-5xl">
+						<div className="relative overflow-hidden rounded-2xl border border-border/70 bg-card/50 p-10 text-center backdrop-blur-sm sm:p-14">
+							<div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_65%_50%_at_50%_0%,rgba(0,0,0,0.03),transparent)] dark:bg-[radial-gradient(ellipse_65%_50%_at_50%_0%,rgba(255,255,255,0.07),transparent)]" />
+							<div className="relative mx-auto max-w-2xl">
+								<h2 className="mb-4 text-3xl font-bold tracking-tight sm:text-4xl">
+									Ready to build with Ramify JS?
 								</h2>
-								<p className="mb-10 text-lg text-muted-foreground">
-									Explore the documentation and start building high-performance, in-memory data
-									workflows
+								<p className="mb-8 text-base leading-relaxed text-muted-foreground sm:text-lg">
+									Define typed collections in seconds, run synchronous B+Tree range queries, and
+									keep React UIs in sync with <code className="text-foreground">useLiveQuery</code>.
 								</p>
-								<Link href="/docs">
-									<Button
-										size="lg"
-										className="group gap-2 bg-foreground px-10 py-7 text-lg font-medium text-background transition-all hover:scale-105 hover:shadow-[0_0_50px_rgba(0,0,0,0.15)] dark:hover:shadow-[0_0_50px_rgba(255,255,255,0.15)]"
+								<div className="flex flex-wrap items-center justify-center gap-3">
+									<Link href="/docs/getting-started">
+										<Button
+											size="lg"
+											className="group h-11 cursor-pointer gap-2 bg-foreground px-6 text-sm font-medium text-background transition-all hover:opacity-90 sm:text-base"
+										>
+											Read the Guide
+											<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+										</Button>
+									</Link>
+									<Link href="/docs">
+										<Button
+											size="lg"
+											variant="outline"
+											className="h-11 cursor-pointer border-border bg-background/60 px-6 text-sm font-medium transition-colors hover:border-foreground/40 hover:bg-background sm:text-base"
+										>
+											Browse Docs
+										</Button>
+									</Link>
+								</div>
+								<div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-muted-foreground sm:text-sm">
+									<Link href="/docs/api/store" className="transition-colors hover:text-foreground">
+										Store API
+									</Link>
+									<Link href="/docs/api/query" className="transition-colors hover:text-foreground">
+										Query API
+									</Link>
+									<Link
+										href="/docs/api/react-hooks"
+										className="transition-colors hover:text-foreground"
 									>
-										Read the Documentation
-										<ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
-									</Button>
-								</Link>
+										React Hooks
+									</Link>
+									<a
+										href="https://github.com/haroonwaves/ramifyjs"
+										target="_blank"
+										rel="noopener noreferrer"
+										className="transition-colors hover:text-foreground"
+									>
+										GitHub
+									</a>
+								</div>
 							</div>
 						</div>
 					</div>
