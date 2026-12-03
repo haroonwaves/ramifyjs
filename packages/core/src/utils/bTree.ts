@@ -4,18 +4,15 @@
  */
 export function compareKeys(a: unknown, b: unknown): number {
 	if (a === b) return 0;
-	if (a === undefined) return 1;
-	if (b === undefined) return -1;
-	if (a === null) return 1;
-	if (b === null) return -1;
 
 	const typeA = typeof a;
 	const typeB = typeof b;
-	if (typeA !== typeB) {
-		return typeA < typeB ? -1 : 1;
+
+	if (typeA === 'string' && typeB === 'string') {
+		return (a as string) < (b as string) ? -1 : 1;
 	}
 
-	if (typeA === 'number') {
+	if (typeA === 'number' && typeB === 'number') {
 		const na = a as number;
 		const nb = b as number;
 		if (Number.isNaN(na)) return Number.isNaN(nb) ? 0 : 1;
@@ -23,7 +20,26 @@ export function compareKeys(a: unknown, b: unknown): number {
 		return na - nb;
 	}
 
-	return (a as string | boolean) < (b as string | boolean) ? -1 : 1;
+	if (a === undefined) return 1;
+	if (b === undefined) return -1;
+	if (a === null) return 1;
+	if (b === null) return -1;
+
+	if (a instanceof Date && b instanceof Date) {
+		return a.getTime() - b.getTime();
+	}
+	if (a instanceof Date) {
+		return typeB === 'number' ? a.getTime() - (b as number) : 'number' < typeB ? -1 : 1;
+	}
+	if (b instanceof Date) {
+		return typeA === 'number' ? (a as number) - b.getTime() : typeA < 'number' ? -1 : 1;
+	}
+
+	if (typeA !== typeB) {
+		return typeA < typeB ? -1 : 1;
+	}
+
+	return (a as boolean) < (b as boolean) ? -1 : 1;
 }
 
 interface LeafNode<K> {

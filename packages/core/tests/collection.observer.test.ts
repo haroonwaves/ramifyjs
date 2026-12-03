@@ -248,6 +248,46 @@ describe('Collection – Observer / Subscriptions', () => {
 			expect(events).toEqual([{ type: 'update', keys: [1] }]);
 		});
 
+		test('failed bulkAdd resets batch state so later single writes still notify', () => {
+			seedUsers(db);
+			const events: Array<{ type: CollectionOperation; keys: any[] }> = [];
+			db.users.subscribe((type: CollectionOperation, keys: any[]) => {
+				events.push({ type, keys });
+			});
+
+			expect(() =>
+				db.users.bulkAdd([
+					{
+						id: 99,
+						name: 'Valid',
+						age: 20,
+						roles: [],
+						active: true,
+						stats: { score: 0, level: 0 },
+					},
+					{
+						id: 1,
+						name: 'Duplicate',
+						age: 20,
+						roles: [],
+						active: true,
+						stats: { score: 0, level: 0 },
+					},
+				])
+			).toThrow();
+
+			events.length = 0;
+			db.users.add({
+				id: 100,
+				name: 'AfterError',
+				age: 22,
+				roles: [],
+				active: true,
+				stats: { score: 0, level: 0 },
+			});
+			expect(events).toEqual([{ type: 'create', keys: [100] }]);
+		});
+
 		test('bulkPut with mixed new and existing documents emits both create and update events', () => {
 			seedUsers(db);
 			const events: Array<{ type: CollectionOperation; keys: any[] }> = [];

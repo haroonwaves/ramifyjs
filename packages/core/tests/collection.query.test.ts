@@ -404,6 +404,58 @@ describe('Collection – Query pipeline', () => {
 			const last = db.users.sortBy('age').last();
 			expect(last).toBeDefined();
 			expect(last!.age).toBe(40);
+
+			const reversedLast = db.users.sortBy('age').reverse().last();
+			expect(reversedLast!.age).toBe(22);
+
+			const limitedLast = db.users.sortBy('age').limit(2).last();
+			expect(limitedLast!.age).toBe(25);
+		});
+
+		test('first and last respect limit(0)', () => {
+			expect(db.users.sortBy('age').limit(0).first()).toBeUndefined();
+			expect(db.users.sortBy('age').limit(0).last()).toBeUndefined();
+		});
+
+		test('where().sortBy() matches B+Tree order for null, undefined, and Date', () => {
+			type Row = { id: number; group: string; rank: number | null | undefined; createdAt: Date };
+			const store = new Ramify().createStore<{ rows: Schema<Row, 'id'> }>({
+				rows: { primaryKey: 'id', indexes: ['group', 'rank', 'createdAt'] },
+			});
+			store.rows.bulkAdd([
+				{ id: 1, group: 'a', rank: undefined, createdAt: new Date(3000) },
+				{ id: 2, group: 'a', rank: 20, createdAt: new Date(1000) },
+				{ id: 3, group: 'a', rank: null, createdAt: new Date(4000) },
+				{ id: 4, group: 'a', rank: 5, createdAt: new Date(2000) },
+			]);
+
+			const directRank = store.rows
+				.sortBy('rank')
+				.toArray()
+				.map((r) => r.id);
+			const filteredRank = store.rows
+				.where('group')
+				.equals('a')
+				.sortBy('rank')
+				.toArray()
+				.map((r) => r.id);
+			expect(directRank).toEqual([4, 2, 3, 1]);
+			expect(filteredRank).toEqual(directRank);
+
+			const directDateDesc = store.rows
+				.sortBy('createdAt')
+				.reverse()
+				.toArray()
+				.map((r) => r.id);
+			const filteredDateDesc = store.rows
+				.where('group')
+				.equals('a')
+				.sortBy('createdAt')
+				.reverse()
+				.toArray()
+				.map((r) => r.id);
+			expect(directDateDesc).toEqual([3, 1, 4, 2]);
+			expect(filteredDateDesc).toEqual(directDateDesc);
 		});
 
 		test('first returns undefined on empty result', () => {

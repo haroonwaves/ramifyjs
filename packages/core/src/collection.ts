@@ -19,8 +19,9 @@ import { BTree } from '@/utils/bTree.js';
 import assert from 'assert';
 
 /*
-	primaryMap => Map<primaryKey, document>
-	indexMaps => {[index]: Map<value, Map<primaryKey, document>>}
+	data => Map<normalizedPk, document>
+	indexMaps => {[index]: Map<normalizedValue, Map<normalizedPk, document>>}
+	sortedPrimaryKeys / sortedIndexKeys => B+Trees of normalized keys for O(log N) maintenance and O(K) sorted pagination
 */
 
 export type CollectionOperation = 'create' | 'update' | 'delete' | 'clear';
@@ -36,26 +37,28 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 	readonly primaryKey: Pk;
 	readonly indexes: string[];
 	readonly multiEntryIndexes: string[];
+	private readonly allIndexes: string[];
 
 	protected data: Map<any, T>;
 	protected indexMaps: { [key: string]: Map<unknown, Map<unknown, T>> };
-	protected sortedIndexKeys: { [key: string]: BTree<unknown> };
-	protected sortedPrimaryKeys: BTree<unknown>;
+	private sortedIndexKeys: { [key: string]: BTree<unknown> };
+	private sortedPrimaryKeys: BTree<unknown>;
 
 	protected observer: NotificationManager<T[Pk] | undefined>;
-	batchOperationInProgress: boolean;
+	private batchOperationInProgress: boolean;
 
 	constructor(collectionName: string, schema: Schema<T, Pk>) {
 		this.collectionName = collectionName;
 		this.primaryKey = schema.primaryKey;
 		this.indexes = schema.indexes || [];
 		this.multiEntryIndexes = schema.multiEntry || [];
+		this.allIndexes = [...this.indexes, ...this.multiEntryIndexes];
 
 		this.data = new Map();
 		this.indexMaps = {};
 		this.sortedIndexKeys = {};
 		this.sortedPrimaryKeys = new BTree();
-		for (const index of [...this.indexes, ...this.multiEntryIndexes]) {
+		for (const index of this.allIndexes) {
 			this.indexMaps[index] = new Map();
 			this.sortedIndexKeys[index] = new BTree();
 		}
@@ -86,18 +89,15 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 
 		if (exists) {
 			const oldDoc = this.data.get(key)!;
-			for (const index of [...this.indexes, ...this.multiEntryIndexes]) {
-				this.removeFromIndex(index, oldDoc);
-			}
+			for (const index of this.allIndexes) this.removeFromIndex(index, oldDoc);
 		} else {
 			this.sortedPrimaryKeys.insert(key);
 		}
 
 		const storedDoc: T = cloneValue(document);
 
-		this.data.set(key, storedDoc); // Add to primary Map
-		for (const index of this.indexes) this.addToIndex(index, storedDoc);
-		for (const index of this.multiEntryIndexes) this.addToIndex(index, storedDoc);
+		this.data.set(key, storedDoc);
+		for (const index of this.allIndexes) this.addToIndex(index, storedDoc);
 
 		if (!this.batchOperationInProgress) {
 			this.observer.notify(exists ? 'update' : 'create', [rawKey]);
@@ -106,23 +106,23 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 	}
 
 	bulkPut(documents: T[]) {
-		this.batchOperationInProgress = true;
 		const createdKeys: T[Pk][] = [];
 		const updatedKeys: T[Pk][] = [];
 		const results: T[Pk][] = [];
 
-		for (const document of documents) {
-			const rawKey = document[this.primaryKey];
-			const exists = this.has(rawKey);
-			this.put(document);
-			results.push(rawKey);
-			if (exists) {
-				updatedKeys.push(rawKey);
-			} else {
-				createdKeys.push(rawKey);
+		this.runBatch(() => {
+			for (const document of documents) {
+				const rawKey = document[this.primaryKey];
+				const exists = this.has(rawKey);
+				this.put(document);
+				results.push(rawKey);
+				if (exists) {
+					updatedKeys.push(rawKey);
+				} else {
+					createdKeys.push(rawKey);
+				}
 			}
-		}
-		this.batchOperationInProgress = false;
+		});
 
 		if (createdKeys.length > 0) this.observer.notify('create', createdKeys);
 		if (updatedKeys.length > 0) this.observer.notify('update', updatedKeys);
@@ -141,10 +141,7 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 	}
 
 	bulkAdd(documents: T[]) {
-		this.batchOperationInProgress = true;
-		const results = documents.map((document) => this.add(document));
-		this.batchOperationInProgress = false;
-
+		const results = this.runBatch(() => documents.map((document) => this.add(document)));
 		this.observer.notify('create', results);
 		return results;
 	}
@@ -180,13 +177,9 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 		const affectedIndexes: string[] = [];
 		const unaffectedIndexes: string[] = [];
 		if (isPrimaryKeyUpdate) {
-			affectedIndexes.push(...this.indexes, ...this.multiEntryIndexes);
+			affectedIndexes.push(...this.allIndexes);
 		} else {
-			for (const idx of this.indexes) {
-				if (idx.split('.')[0] in changes) affectedIndexes.push(idx);
-				else unaffectedIndexes.push(idx);
-			}
-			for (const idx of this.multiEntryIndexes) {
+			for (const idx of this.allIndexes) {
 				if (idx.split('.')[0] in changes) affectedIndexes.push(idx);
 				else unaffectedIndexes.push(idx);
 			}
@@ -217,9 +210,7 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 	}
 
 	bulkUpdate(keys: Array<T[Pk]>, changes: Partial<T>): Array<T[Pk] | undefined> {
-		this.batchOperationInProgress = true;
-		const results = keys.map((key) => this.update(key, changes));
-		this.batchOperationInProgress = false;
+		const results = this.runBatch(() => keys.map((key) => this.update(key, changes)));
 
 		const updatedKeys = results.filter((k): k is T[Pk] => k !== undefined);
 		if (updatedKeys.length > 0) {
@@ -233,20 +224,16 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 		const document = this.data.get(normKey);
 		if (!document) return;
 
-		this.data.delete(normKey); // Delete from primary Map
+		this.data.delete(normKey);
 		this.sortedPrimaryKeys.remove(normKey);
-		for (const index of [...this.indexes, ...this.multiEntryIndexes]) {
-			this.removeFromIndex(index, document); // Delete from index Map
-		}
+		for (const index of this.allIndexes) this.removeFromIndex(index, document);
 
 		if (!this.batchOperationInProgress) this.observer.notify('delete', [key]);
 		return key;
 	}
 
 	bulkDelete(keys: Array<T[Pk]>): Array<T[Pk] | undefined> {
-		this.batchOperationInProgress = true;
-		const results = keys.map((key) => this.delete(key));
-		this.batchOperationInProgress = false;
+		const results = this.runBatch(() => keys.map((key) => this.delete(key)));
 
 		const deletedKeys = results.filter((k): k is T[Pk] => k !== undefined);
 		if (deletedKeys.length > 0) {
@@ -256,16 +243,16 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 	}
 
 	clear(): void {
-		this.data.clear(); // Clear the primary Map
+		this.data.clear();
 		this.sortedPrimaryKeys.clear();
-		for (const index of [...this.indexes, ...this.multiEntryIndexes]) {
-			this.indexMaps[index]?.clear(); // Clear the index Map
+		for (const index of this.allIndexes) {
+			this.indexMaps[index]?.clear();
 			this.sortedIndexKeys[index]?.clear();
 		}
 		this.observer.notify('clear', []);
 	}
 
-	clearObservers(): void {
+	protected clearObservers(): void {
 		this.observer.clear();
 	}
 
@@ -310,21 +297,39 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 	}
 
 	/**
-	 * Returns the sorted B+Tree of normalized keys for a primary key or index field.
+	 * Internal helpers consumed by Query via `CollectionInternal`.
+	 * Marked `protected` so they stay hidden from public Collection autocomplete without triggering unused-private hints.
 	 */
-	getSortedKeyTree(field: string): BTree<unknown> | null {
+	protected getSortedKeyTree(field: string): BTree<unknown> | null {
 		if (field === String(this.primaryKey)) {
 			return this.sortedPrimaryKeys;
 		}
 		return this.sortedIndexKeys[field] ?? null;
 	}
 
-	getPrimaryDocument(normalizedKey: unknown): T | undefined {
+	protected getPrimaryDocument(normalizedKey: unknown): T | undefined {
 		return this.data.get(normalizedKey);
 	}
 
-	getIndexBucket(field: string, normalizedKey: unknown): Map<unknown, T> | undefined {
+	protected getIndexBucket(field: string, normalizedKey: unknown): Map<unknown, T> | undefined {
 		return this.indexMaps[field]?.get(normalizedKey);
+	}
+
+	protected getAllDocuments(): T[] {
+		return [...this.data.values()];
+	}
+
+	protected runBatch<R>(fn: () => R): R {
+		this.batchOperationInProgress = true;
+		try {
+			return fn();
+		} finally {
+			this.batchOperationInProgress = false;
+		}
+	}
+
+	protected notifyObservers(type: CollectionOperation, keys: Array<T[Pk] | undefined>): void {
+		this.observer.notify(type, keys);
 	}
 
 	private addToIndex(index: string, document: T): void {
@@ -376,28 +381,20 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 		}
 	}
 
-	private addToMap<V extends { [K in keyof T]: T[K] }>(
-		index: string,
-		field: unknown,
-		document: V
-	): void {
+	private addToMap(index: string, field: unknown, document: T): void {
 		const normField = normalizeKey(field);
 		const normPk = normalizeKey(document[this.primaryKey]);
 		const indexMap = this.indexMaps[index];
 		let documentsMap = indexMap.get(normField);
 		if (!documentsMap) {
-			documentsMap = new Map<unknown, V>();
+			documentsMap = new Map<unknown, T>();
 			indexMap.set(normField, documentsMap);
 			this.sortedIndexKeys[index]?.insert(normField);
 		}
 		documentsMap.set(normPk, document);
 	}
 
-	private removeFromMap<V extends { [K in keyof T]: T[K] }>(
-		index: string,
-		field: unknown,
-		document: V
-	): void {
+	private removeFromMap(index: string, field: unknown, document: T): void {
 		const normField = normalizeKey(field);
 		const normPk = normalizeKey(document[this.primaryKey]);
 		const indexMap = this.indexMaps[index];
