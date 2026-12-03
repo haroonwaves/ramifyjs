@@ -1,23 +1,31 @@
 // Helper type to generate all possible nested paths from a type
 // e.g., for { child: { name: string } }, generates "child" | "child.name"
-export type NestedKeyOf<T> = {
-	[K in keyof T & string]: T[K] extends Array<any>
-		? K // Don't traverse into arrays
-		: T[K] extends object
-			? T[K] extends Date
-				? K // Don't traverse into Date objects
-				: K | `${K}.${NestedKeyOf<T[K]>}`
-			: K;
-}[keyof T & string];
+export type NestedKeyOf<T> =
+	NonNullable<T> extends infer Obj
+		? {
+				[K in keyof Obj & string]: NonNullable<Obj[K]> extends Array<any>
+					? K // Don't traverse into arrays
+					: NonNullable<Obj[K]> extends object
+						? NonNullable<Obj[K]> extends Date
+							? K // Don't traverse into Date objects
+							: K | `${K}.${NestedKeyOf<NonNullable<Obj[K]>>}`
+						: K;
+			}[keyof Obj & string]
+		: never;
 
 // Helper type to extract the type from a nested path
 // e.g., GetNestedType<User, 'child.age'> returns number
-export type GetNestedType<T, Path extends string> = Path extends keyof T
-	? T[Path]
-	: Path extends `${infer K}.${infer Rest}`
-		? K extends keyof T
-			? GetNestedType<T[K], Rest>
-			: never
+export type GetNestedType<T, Path extends string> =
+	NonNullable<T> extends infer Obj
+		? Path extends keyof Obj
+			? undefined extends T
+				? Obj[Path] | undefined
+				: Obj[Path]
+			: Path extends `${infer K}.${infer Rest}`
+				? K extends keyof Obj
+					? GetNestedType<undefined extends T ? Obj[K] | undefined : Obj[K], Rest>
+					: never
+				: never
 		: never;
 
 export type Schema<T, PK extends keyof T = keyof T> = {

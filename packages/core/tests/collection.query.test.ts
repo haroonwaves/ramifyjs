@@ -530,4 +530,43 @@ describe('Collection – Query pipeline', () => {
 			expect(db.users.count()).toBe(3);
 		});
 	});
+
+	describe('optional nested field types', () => {
+		test('supports where() and sortBy() on optional nested object paths', () => {
+			type ProfileDoc = {
+				id: number;
+				profile?: {
+					bio: string;
+					tags: string[];
+					meta?: {
+						score: number;
+					};
+				};
+			};
+
+			const store = new Ramify().createStore<{ docs: Schema<ProfileDoc, 'id'> }>({
+				docs: {
+					primaryKey: 'id',
+					indexes: ['profile.bio', 'profile.meta.score'],
+					multiEntry: ['profile.tags'],
+				},
+			});
+
+			store.docs.bulkAdd([
+				{ id: 1, profile: { bio: 'eng', tags: ['ts', 'db'], meta: { score: 20 } } },
+				{ id: 2, profile: { bio: 'design', tags: ['ui'], meta: { score: 10 } } },
+				{ id: 3 },
+			]);
+
+			expect(store.docs.where('profile.bio').equals('eng').first()?.id).toBe(1);
+			expect(store.docs.where('profile.tags').allOf(['ts', 'db']).count()).toBe(1);
+			expect(store.docs.where({ 'profile.bio': 'design' }).count()).toBe(1);
+			expect(
+				store.docs
+					.sortBy('profile.meta.score')
+					.toArray()
+					.map((d) => d.id)
+			).toEqual([2, 1, 3]);
+		});
+	});
 });
