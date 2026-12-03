@@ -19,14 +19,12 @@ Ramify JS emits events with the primary keys of changed documents, enabling effi
 sync to any external storage (e.g., IndexedDB, LocalStorage, or a remote API).
 
 ```typescript
-import { Ramify, Schema } from '@ramifyjs/core';
+import { Ramify, defineCollection } from '@ramifyjs/core';
 
 // 1. Setup Ramify JS
 const ramify = new Ramify();
-const db = ramify.createStore<{
-	users: Schema<User, 'id'>;
-}>({
-	users: { primaryKey: 'id', indexes: ['email'] },
+const db = ramify.createStore({
+	users: defineCollection<User>()({ primaryKey: 'id', indexes: ['email'] }),
 });
 
 // 2. Incremental Sync Logic

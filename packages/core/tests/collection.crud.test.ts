@@ -1,4 +1,4 @@
-import { Ramify, type Schema } from '../dist/index.js';
+import { Ramify, defineCollection } from '../dist/index.js';
 import { createUserStore, seedUsers, type User } from './helpers';
 
 describe('Collection – CRUD operations', () => {
@@ -320,10 +320,10 @@ describe('Collection – CRUD operations', () => {
 
 	describe('Date primary keys', () => {
 		test('get() with a new Date instance of equal timestamp returns the document', () => {
-			const store = new Ramify().createStore<{
-				logs: Schema<{ timestamp: Date; msg: string }, 'timestamp'>;
-			}>({
-				logs: { primaryKey: 'timestamp' },
+			const store = new Ramify().createStore({
+				logs: defineCollection<{ timestamp: Date; msg: string }>()({
+					primaryKey: 'timestamp',
+				}),
 			});
 
 			const d = new Date('2026-01-01T00:00:00Z');
@@ -338,10 +338,10 @@ describe('Collection – CRUD operations', () => {
 		});
 
 		test('delete() and put() with Date primary keys', () => {
-			const store = new Ramify().createStore<{
-				logs: Schema<{ timestamp: Date; msg: string }, 'timestamp'>;
-			}>({
-				logs: { primaryKey: 'timestamp' },
+			const store = new Ramify().createStore({
+				logs: defineCollection<{ timestamp: Date; msg: string }>()({
+					primaryKey: 'timestamp',
+				}),
 			});
 
 			const d = new Date('2026-01-01T00:00:00Z');

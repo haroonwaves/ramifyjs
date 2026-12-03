@@ -61,11 +61,13 @@ interface Product {
 **Schema:**
 
 ```typescript
-const db = ramify.createStore<{ products: Schema<Product, 'id'> }>({
-	products: {
+import { Ramify, defineCollection } from '@ramifyjs/core';
+
+const db = Ramify.createStore({
+	products: defineCollection<Product>()({
 		primaryKey: 'id',
 		multiEntry: ['_searchTerms'],
-	},
+	}),
 });
 ```
 

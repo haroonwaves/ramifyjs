@@ -1,5 +1,5 @@
 import { createUserStore } from './helpers';
-import { Ramify, type Schema } from '../dist/index.js';
+import { Ramify, defineCollection } from '../dist/index.js';
 
 describe('Immutability – Lazy Clone Proxy', () => {
 	let db: ReturnType<typeof createUserStore>;
@@ -60,8 +60,8 @@ describe('Immutability – Lazy Clone Proxy', () => {
 
 		test('deeply nested mutations (3+ levels) persist on the returned proxy', () => {
 			type DeepDoc = { id: number; a: { b: { c: { d: number } } } };
-			const deepDb = new Ramify().createStore<{ items: Schema<DeepDoc, 'id'> }>({
-				items: { primaryKey: 'id' },
+			const deepDb = new Ramify().createStore({
+				items: defineCollection<DeepDoc>()({ primaryKey: 'id' }),
 			});
 
 			deepDb.items.add({ id: 1, a: { b: { c: { d: 42 } } } });
@@ -274,8 +274,8 @@ describe('Immutability – Lazy Clone Proxy', () => {
 
 		test('mutating Date fields on returned documents does not affect the store', () => {
 			type Event = { id: number; createdAt: Date };
-			const eventDb = new Ramify().createStore<{ events: Schema<Event, 'id'> }>({
-				events: { primaryKey: 'id', indexes: ['createdAt'] },
+			const eventDb = new Ramify().createStore({
+				events: defineCollection<Event>()({ primaryKey: 'id', indexes: ['createdAt'] }),
 			});
 			const initialDate = new Date('2025-01-15T00:00:00.000Z');
 			eventDb.events.add({ id: 1, createdAt: initialDate });

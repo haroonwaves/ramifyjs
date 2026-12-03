@@ -2,7 +2,7 @@ import Benchmark from 'benchmark';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { Ramify, type Schema } from '../dist/index.js';
+import { Ramify, defineCollection } from '../dist/index.js';
 
 /* --------------------------------- */
 /*           Message Type            */
@@ -91,14 +91,12 @@ function getMemoryUsage() {
 /* --------------------------------- */
 
 function createStore() {
-	return new Ramify().createStore<{
-		messages: Schema<Message, 'id'>;
-	}>({
-		messages: {
+	return new Ramify().createStore({
+		messages: defineCollection<Message>()({
 			primaryKey: 'id',
 			indexes: ['senderId', 'channelId', 'metadata.priority'],
 			multiEntry: ['mentions', 'tags', 'metadata.readBy'],
-		},
+		}),
 	});
 }
 

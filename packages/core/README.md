@@ -24,18 +24,18 @@ yarn add @ramifyjs/core
 ## Usage
 
 ```ts
-import { Ramify, type Schema } from '@ramifyjs/core';
+import { Ramify, defineCollection } from '@ramifyjs/core';
 
 // 1. Define your schema
 const schema = {
-	users: {
+	users: defineCollection<User>()({
 		primaryKey: 'id',
 		indexes: ['email'],
-	},
+	}),
 };
 
 // 2. Create the store
-const db = new Ramify().createStore<{ users: Schema<User, 'id'> }>(schema);
+const db = new Ramify().createStore(schema);
 
 // 3. Simple operations
 db.users.put({ id: 1, name: 'John Doe', email: 'john@example.com' });
