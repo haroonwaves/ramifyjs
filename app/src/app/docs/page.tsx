@@ -3,25 +3,36 @@ import { docSections } from '@/config/docs';
 import { ArrowRight, BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
+const DOCS_DESCRIPTION =
+	'Complete documentation for Ramify JS — learn schemas, B+Tree indexes, range queries, lazy immutability, and React live hooks.';
+
+const OG_IMAGE_URL = 'https://ramifyjs.haroonwaves.com/og-image.png';
+
 export const metadata = {
 	title: 'Documentation',
-	description:
-		'Complete documentation for Ramify JS - Learn how to use the lightweight, reactive in-memory database for JavaScript.',
+	description: DOCS_DESCRIPTION,
 	alternates: {
 		canonical: '/docs',
 	},
 	openGraph: {
 		title: 'Documentation | Ramify JS',
-		description:
-			'Complete documentation for Ramify JS - Learn how to use the lightweight, reactive in-memory database for JavaScript.',
+		description: DOCS_DESCRIPTION,
 		type: 'website',
 		url: 'https://ramifyjs.haroonwaves.com/docs',
+		images: [
+			{
+				url: OG_IMAGE_URL,
+				width: 1200,
+				height: 630,
+				alt: 'Ramify JS Documentation',
+			},
+		],
 	},
 	twitter: {
-		card: 'summary',
+		card: 'summary_large_image',
 		title: 'Documentation | Ramify JS',
-		description:
-			'Complete documentation for Ramify JS - Learn how to use the lightweight, reactive in-memory database for JavaScript.',
+		description: DOCS_DESCRIPTION,
+		images: [OG_IMAGE_URL],
 	},
 };
 
@@ -81,9 +92,14 @@ export default function DocsPage() {
 									className="group relative overflow-hidden rounded-xl border border-border/60 bg-background/50 p-6 backdrop-blur-sm transition-all hover:border-foreground/20 hover:bg-background/80 hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] dark:hover:shadow-[0_8px_30px_rgba(255,255,255,0.06)]"
 								>
 									<div className="absolute right-0 top-0 h-24 w-24 translate-x-6 -translate-y-6 rounded-full bg-foreground/5 blur-2xl transition-all group-hover:bg-foreground/10" />
-									<div className="relative flex items-center justify-between">
-										<h3 className="text-lg font-semibold">{item.title}</h3>
-										<ArrowRight className="h-5 w-5 text-muted-foreground transition-all group-hover:translate-x-1 group-hover:text-foreground" />
+									<div className="relative flex items-center justify-between gap-4">
+										<div>
+											<h3 className="text-lg font-semibold">{item.title}</h3>
+											{item.description ? (
+												<p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
+											) : null}
+										</div>
+										<ArrowRight className="h-5 w-5 shrink-0 text-muted-foreground transition-all group-hover:translate-x-1 group-hover:text-foreground" />
 									</div>
 								</Link>
 							))}

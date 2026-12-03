@@ -19,25 +19,25 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
 	title: {
-		default: 'Ramify JS - Lightweight In-Memory JavaScript Database',
+		default: 'Ramify JS — Reactive In-Memory TypeScript & JavaScript Database',
 		template: '%s | Ramify JS',
 	},
 	description:
-		'Ramify JS is a lightweight, reactive in-memory database for JavaScript. Perfect for client-side apps, edge runtimes, and Node.js.',
+		'Fast, zero-dependency in-memory database for TypeScript, React, Edge, and Node.js. Features B+Tree indexes, fluent range queries, lazy immutability, and synchronous live hooks.',
 	keywords: [
 		'in-memory database',
+		'typescript database',
 		'javascript database',
-		'js database',
+		'reactive database',
 		'ramifyjs',
 		'ramify js',
+		'btree index',
+		'useLiveQuery',
+		'react live query',
 		'client-side database',
-		'reactive database',
-		'typescript database',
-		'browser database',
 		'edge database',
-		'local database',
+		'browser database',
 		'observable queries',
-		'live queries',
 		'in-process database',
 	],
 	authors: [{ name: 'Haroon' }],
@@ -55,24 +55,24 @@ export const metadata: Metadata = {
 		type: 'website',
 		locale: 'en_US',
 		url: 'https://ramifyjs.haroonwaves.com',
-		title: 'Ramify JS - Lightweight In-Memory JavaScript Database',
+		title: 'Ramify JS — Reactive In-Memory TypeScript & JavaScript Database',
 		description:
-			'Ramify JS is a lightweight, reactive in-memory database for JavaScript. Perfect for client-side apps, edge runtimes, and Node.js.',
+			'Fast, zero-dependency in-memory database for TypeScript, React, Edge, and Node.js. Features B+Tree indexes, fluent range queries, lazy immutability, and synchronous live hooks.',
 		siteName: 'Ramify JS',
 		images: [
 			{
 				url: 'https://ramifyjs.haroonwaves.com/og-image.png',
 				width: 1200,
 				height: 630,
-				alt: 'Ramify JS - Lightweight In-Memory JavaScript Database',
+				alt: 'Ramify JS — Reactive In-Memory TypeScript & JavaScript Database',
 			},
 		],
 	},
 	twitter: {
 		card: 'summary_large_image',
-		title: 'Ramify JS - Lightweight In-Memory JavaScript Database',
+		title: 'Ramify JS — Reactive In-Memory TypeScript & JavaScript Database',
 		description:
-			'Reactive in-memory database for JavaScript. Zero dependencies, TypeScript-first, with live query observation.',
+			'Zero-dependency, TypeScript-first in-memory database with B+Tree indexes, range queries, lazy immutability, and React live hooks.',
 		creator: '@haroonwaves',
 		images: ['https://ramifyjs.haroonwaves.com/og-image.png'],
 	},
@@ -97,12 +97,7 @@ export default function RootLayout({
 	return (
 		<html lang="en" suppressHydrationWarning>
 			<body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-				<ThemeProvider
-					attribute="class"
-					defaultTheme="system"
-					enableSystem
-					disableTransitionOnChange
-				>
+				<ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
 					<Header />
 					{children}
 				</ThemeProvider>
