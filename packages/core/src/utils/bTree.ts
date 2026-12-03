@@ -105,6 +105,15 @@ function upperBound<K>(arr: K[], target: K, compare: (a: K, b: K) => number): nu
 	return low;
 }
 
+export interface BTreeRange<K = unknown> {
+	lower?: K;
+	hasLower?: boolean;
+	includeLower?: boolean;
+	upper?: K;
+	hasUpper?: boolean;
+	includeUpper?: boolean;
+}
+
 /**
  * Balanced B+Tree storing unique sorted keys with doubly-linked leaf nodes
  * for O(log N) inserts/deletes and O(1)-per-step forward/reverse iteration.
@@ -200,6 +209,72 @@ export class BTree<K = unknown> {
 				if (visitor(keys[i]) === false) return;
 			}
 			leaf = leaf.prev;
+		}
+	}
+
+	/**
+	 * Visits keys within `range` in sorted order (`asc` or `desc`) in O(log N + K).
+	 * Stops immediately if `visitor` returns `false`.
+	 */
+	forEachRange(
+		range: BTreeRange<K>,
+		direction: 'asc' | 'desc',
+		visitor: (key: K) => boolean | void
+	): void {
+		if (!range.hasLower && !range.hasUpper) {
+			this.forEach(direction, visitor);
+			return;
+		}
+
+		if (direction === 'asc') {
+			let leaf: LeafNode<K> | null = range.hasLower
+				? this.findLeaf(range.lower as K).leaf
+				: this.firstLeaf;
+			let startIdx = 0;
+
+			if (range.hasLower && leaf) {
+				const { found, index } = binarySearchExact(leaf.keys, range.lower as K, this.compare);
+				startIdx = found && range.includeLower === false ? index + 1 : index;
+			}
+
+			while (leaf) {
+				const { keys } = leaf;
+				for (let i = startIdx; i < keys.length; i++) {
+					const key = keys[i];
+					if (range.hasUpper) {
+						const cmp = this.compare(key, range.upper as K);
+						if (cmp > 0 || (cmp === 0 && range.includeUpper === false)) return;
+					}
+					if (visitor(key) === false) return;
+				}
+				leaf = leaf.next;
+				startIdx = 0;
+			}
+			return;
+		}
+
+		let leaf: LeafNode<K> | null = range.hasUpper
+			? this.findLeaf(range.upper as K).leaf
+			: this.lastLeaf;
+		let startIdx = leaf ? leaf.keys.length - 1 : -1;
+
+		if (range.hasUpper && leaf) {
+			const { found, index } = binarySearchExact(leaf.keys, range.upper as K, this.compare);
+			startIdx = found ? (range.includeUpper === false ? index - 1 : index) : index - 1;
+		}
+
+		while (leaf) {
+			const { keys } = leaf;
+			for (let i = Math.min(startIdx, keys.length - 1); i >= 0; i--) {
+				const key = keys[i];
+				if (range.hasLower) {
+					const cmp = this.compare(key, range.lower as K);
+					if (cmp < 0 || (cmp === 0 && range.includeLower === false)) return;
+				}
+				if (visitor(key) === false) return;
+			}
+			leaf = leaf.prev;
+			startIdx = leaf ? leaf.keys.length - 1 : -1;
 		}
 	}
 

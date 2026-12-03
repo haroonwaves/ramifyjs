@@ -19,13 +19,37 @@ import { normalizeKey } from '@/utils/normalizeKey.js';
  * - $equals (Any): perform exact query
  * - $anyOf (Array): perform inexact query
  * - $allOf (Array): perform inexact query
+ * - $range (RangeOperator): range / prefix query over sorted B+Tree
  **/
+
+type RangeFilter = {
+	lower?: unknown;
+	hasLower?: boolean;
+	includeLower?: boolean;
+	upper?: unknown;
+	hasUpper?: boolean;
+	includeUpper?: boolean;
+	expectedType: 'string' | 'number';
+	startsWith?: string;
+	invalid?: boolean;
+};
 
 type WhereStageOperator = {
 	$anyOf?: any[];
 	$equals?: any;
 	$allOf?: any[];
+	$range?: RangeFilter;
 };
+
+function getPrefixUpperBound(prefix: string): string | undefined {
+	for (let i = prefix.length - 1; i >= 0; i--) {
+		const code = prefix.charCodeAt(i);
+		if (code < 0xffff) {
+			return prefix.slice(0, i) + String.fromCharCode(code + 1);
+		}
+	}
+	return undefined;
+}
 
 interface CollectionInternal<T, PK extends keyof T> {
 	getSortedKeyTree(field: string): BTree<unknown> | null;
@@ -88,6 +112,69 @@ export class Query<T = any, PK extends keyof T = keyof T> implements ExecutableS
 		return this as ExecutableStage<T>;
 	}
 
+	private setRange(range: Omit<RangeFilter, 'expectedType' | 'invalid'>): ExecutableStage<T> {
+		if (!this.whereStage) return this as ExecutableStage<T>;
+
+		const lower = range.hasLower ? normalizeKey(range.lower) : undefined;
+		const upper = range.hasUpper ? normalizeKey(range.upper) : undefined;
+		const hasNaN =
+			(typeof lower === 'number' && Number.isNaN(lower)) ||
+			(typeof upper === 'number' && Number.isNaN(upper));
+		const cmp = lower !== undefined && upper !== undefined ? compareKeys(lower, upper) : 0;
+
+		this.whereStage[1].$range = {
+			...range,
+			lower,
+			upper,
+			expectedType:
+				range.startsWith !== undefined || typeof (lower ?? upper) === 'string'
+					? 'string'
+					: 'number',
+			invalid: hasNaN || cmp > 0,
+		};
+		return this as ExecutableStage<T>;
+	}
+
+	gt(value: number | string | Date): ExecutableStage<T> {
+		return this.setRange({ lower: value, hasLower: true, includeLower: false });
+	}
+
+	gte(value: number | string | Date): ExecutableStage<T> {
+		return this.setRange({ lower: value, hasLower: true, includeLower: true });
+	}
+
+	lt(value: number | string | Date): ExecutableStage<T> {
+		return this.setRange({ upper: value, hasUpper: true, includeUpper: false });
+	}
+
+	lte(value: number | string | Date): ExecutableStage<T> {
+		return this.setRange({ upper: value, hasUpper: true, includeUpper: true });
+	}
+
+	between(lower: number | string | Date, upper: number | string | Date): ExecutableStage<T> {
+		return this.setRange({
+			lower,
+			hasLower: true,
+			includeLower: true,
+			upper,
+			hasUpper: true,
+			includeUpper: true,
+		});
+	}
+
+	startsWith(prefix: string): ExecutableStage<T> {
+		const upper = getPrefixUpperBound(prefix);
+		return this.setRange({
+			lower: prefix,
+			hasLower: true,
+			includeLower: true,
+			upper,
+			hasUpper: upper !== undefined,
+			includeUpper: false,
+			startsWith: prefix,
+		});
+	}
+
 	first(): T | undefined {
 		const docs = this.results ?? this.runQuery(this.limitCount === 0 ? 0 : 1, this.orderDirection);
 		return docs.length ? createLazyCloneProxy<T>(docs[0]) : undefined;
@@ -100,13 +187,16 @@ export class Query<T = any, PK extends keyof T = keyof T> implements ExecutableS
 		if (this.limitCount === 0) return undefined;
 
 		const orderFieldStr = this.orderField ? String(this.orderField) : null;
+		const rangeField = this.whereStage?.[1].$range ? this.whereStage[0] : null;
+		const targetField = rangeField ?? orderFieldStr;
 		const canReverseForLast =
 			this.limitCount === null &&
 			this.offsetCount === 0 &&
-			orderFieldStr !== null &&
-			this.whereStage === null &&
-			Object.keys(this.criteria as object).length === 0 &&
-			!this.collection.multiEntryIndexes.includes(orderFieldStr);
+			targetField !== null &&
+			!this.collection.multiEntryIndexes.includes(targetField) &&
+			(rangeField
+				? orderFieldStr === null || orderFieldStr === rangeField
+				: this.whereStage === null && Object.keys(this.criteria as object).length === 0);
 
 		if (canReverseForLast) {
 			const reversed = this.orderDirection === 'asc' ? 'desc' : 'asc';
@@ -217,8 +307,28 @@ export class Query<T = any, PK extends keyof T = keyof T> implements ExecutableS
 		const hasCriteria = Object.keys(criteria as object).length > 0;
 		const orderFieldStr = orderField ? String(orderField) : null;
 
-		// Fast path: stream directly from the B+Tree when sorting an indexed field or primary key
-		if (orderFieldStr && !hasWhereStage && !hasCriteria) {
+		let candidates: Iterable<T>;
+		let needsMatchCheck = true;
+		let customFiltersApplied = false;
+
+		if (hasWhereStage && whereStage[1].$range) {
+			const range = whereStage[1].$range;
+			const tree = range.invalid ? null : this.internal.getSortedKeyTree(whereStage[0]);
+			if (!tree) return [];
+			if (!orderFieldStr || orderFieldStr === whereStage[0]) {
+				return this.getDocumentsFromSortedTree(
+					whereStage[0],
+					tree,
+					orderDirection,
+					offsetCount,
+					limitCount,
+					range
+				);
+			}
+			candidates = this.getDocumentsFromSortedTree(whereStage[0], tree, 'asc', 0, null, range);
+			needsMatchCheck = false;
+			customFiltersApplied = true;
+		} else if (orderFieldStr && !hasWhereStage && !hasCriteria) {
 			const sortedTree = this.internal.getSortedKeyTree(orderFieldStr);
 			if (sortedTree) {
 				return this.getDocumentsFromSortedTree(
@@ -229,42 +339,41 @@ export class Query<T = any, PK extends keyof T = keyof T> implements ExecutableS
 					limitCount
 				);
 			}
-		}
-
-		const fields = hasWhereStage ? [whereStage[0]] : Object.keys(criteria as object);
-
-		this.isExact = !hasWhereStage || whereStage?.[1].$equals !== undefined;
-
-		const primaryKey = fields.find((field) => field === String(collection.primaryKey));
-		const indexes = fields.filter(
-			(field) => collection.indexes.includes(field) || collection.multiEntryIndexes.includes(field)
-		);
-
-		let candidates: Iterable<T>;
-		let needsMatchCheck = true;
-
-		if (primaryKey) {
-			candidates = this.getDocumentsByPrimaryKey(primaryKey);
-		} else if (indexes.length > 0) {
-			if (hasWhereStage && whereStage[1].$allOf !== undefined) {
-				candidates = this.getAllOfCandidates(whereStage[0], whereStage[1].$allOf);
-				needsMatchCheck =
-					!collection.multiEntryIndexes.includes(whereStage[0]) ||
-					whereStage[1].$allOf.some((v) => v === null || typeof v === 'object');
-			} else {
-				const smallestMap = this.findSmallestMatchingMap(indexes);
-				if (!smallestMap) return [];
-				candidates = smallestMap.values();
-				needsMatchCheck = !this.isExactIndexMatch(fields, indexes[0]);
-			}
-		} else if (!hasCriteria) {
-			candidates = this.internal.getAllDocuments(); // Query all docs (for collection.filter/limit/offset)
+			candidates = this.internal.getAllDocuments();
 			needsMatchCheck = false;
 		} else {
-			throw new Error('Ramify: No primary key or index fields found for the query');
+			const fields = hasWhereStage ? [whereStage[0]] : Object.keys(criteria as object);
+			this.isExact = !hasWhereStage || whereStage?.[1].$equals !== undefined;
+			const primaryKey = fields.find((field) => field === String(collection.primaryKey));
+			const indexes = fields.filter(
+				(field) =>
+					collection.indexes.includes(field) || collection.multiEntryIndexes.includes(field)
+			);
+
+			if (primaryKey) {
+				candidates = this.getDocumentsByPrimaryKey(primaryKey);
+			} else if (indexes.length > 0) {
+				if (hasWhereStage && whereStage[1].$allOf !== undefined) {
+					candidates = this.getAllOfCandidates(whereStage[0], whereStage[1].$allOf);
+					needsMatchCheck =
+						!collection.multiEntryIndexes.includes(whereStage[0]) ||
+						whereStage[1].$allOf.some((v) => v === null || typeof v === 'object');
+				} else {
+					const smallestMap = this.findSmallestMatchingMap(indexes);
+					if (!smallestMap) return [];
+					candidates = smallestMap.values();
+					needsMatchCheck = !this.isExactIndexMatch(fields, indexes[0]);
+				}
+			} else if (!hasCriteria) {
+				candidates = this.internal.getAllDocuments(); // Query all docs (for collection.filter/limit/offset)
+				needsMatchCheck = false;
+			} else {
+				throw new Error('Ramify: No primary key or index fields found for the query');
+			}
 		}
 
-		const hasFilters = needsMatchCheck || this.filterCallbacks.length > 0;
+		const hasCustomFilters = !customFiltersApplied && this.filterCallbacks.length > 0;
+		const hasFilters = needsMatchCheck || hasCustomFilters;
 		const matchesAll = (doc: T): boolean => {
 			if (
 				needsMatchCheck &&
@@ -272,7 +381,7 @@ export class Query<T = any, PK extends keyof T = keyof T> implements ExecutableS
 			) {
 				return false;
 			}
-			return this.filterCallbacks.length === 0 || this.matchesFilters(doc);
+			return !hasCustomFilters || this.matchesFilters(doc);
 		};
 
 		// Stream lazily when unsorted + limited so we stop after offset + limit matches
@@ -292,7 +401,7 @@ export class Query<T = any, PK extends keyof T = keyof T> implements ExecutableS
 			return documents;
 		}
 
-		let documents = Array.isArray(candidates) ? candidates : [...candidates];
+		let documents: T[] = Array.isArray(candidates) ? (candidates as T[]) : [...candidates];
 		if (hasFilters) documents = documents.filter(matchesAll);
 
 		if (orderFieldStr) {
@@ -365,7 +474,8 @@ export class Query<T = any, PK extends keyof T = keyof T> implements ExecutableS
 		tree: BTree<unknown>,
 		direction: 'asc' | 'desc',
 		offset: number,
-		limit: number | null
+		limit: number | null,
+		range?: RangeFilter
 	): T[] {
 		const documents: T[] = [];
 		if (limit === 0) return documents;
@@ -390,7 +500,16 @@ export class Query<T = any, PK extends keyof T = keyof T> implements ExecutableS
 			return limit === null || documents.length < limit;
 		};
 
-		tree.forEach(direction, (key) => {
+		tree.forEachRange(range ?? {}, direction, (key) => {
+			if (range) {
+				if (key === null || key === undefined) return direction === 'asc' ? false : true;
+				if (typeof key !== range.expectedType) return true;
+				if (typeof key === 'number' && Number.isNaN(key)) return true;
+				if (range.startsWith !== undefined && !(key as string).startsWith(range.startsWith)) {
+					return direction === 'asc' ? false : true;
+				}
+			}
+
 			if (isPrimary) {
 				const doc = this.internal.getPrimaryDocument(key);
 				return doc ? pushDoc(doc) : true;

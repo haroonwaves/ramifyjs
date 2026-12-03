@@ -47,6 +47,18 @@ type IsAny<T> = 0 extends 1 & T ? true : false;
 type ArrayElement<V> =
 	IsAny<V> extends true ? any : NonNullable<V> extends ReadonlyArray<infer E> ? E : never;
 
+type ScalarValue<V> =
+	IsAny<V> extends true
+		? any
+		: NonNullable<V> extends ReadonlyArray<infer E>
+			? NonNullable<E>
+			: NonNullable<V>;
+
+type OrderedValue<V> =
+	IsAny<V> extends true ? any : Extract<ScalarValue<V>, number | string | Date>;
+
+type StringValue<V> = IsAny<V> extends true ? any : Extract<ScalarValue<V>, string>;
+
 type WhereStageForValue<T, V> = {
 	anyOf(values: [ArrayElement<V>] extends [never] ? V[] : ArrayElement<V>[]): ExecutableStage<T>;
 	equals(value: V): ExecutableStage<T>;
@@ -54,7 +66,21 @@ type WhereStageForValue<T, V> = {
 	? unknown
 	: {
 			allOf(values: ArrayElement<V>[]): ExecutableStage<T>;
-		});
+		}) &
+	([OrderedValue<V>] extends [never]
+		? unknown
+		: {
+				gt(value: OrderedValue<V>): ExecutableStage<T>;
+				gte(value: OrderedValue<V>): ExecutableStage<T>;
+				lt(value: OrderedValue<V>): ExecutableStage<T>;
+				lte(value: OrderedValue<V>): ExecutableStage<T>;
+				between(lower: OrderedValue<V>, upper: OrderedValue<V>): ExecutableStage<T>;
+			}) &
+	([StringValue<V>] extends [never]
+		? unknown
+		: {
+				startsWith(prefix: StringValue<V>): ExecutableStage<T>;
+			});
 
 export type WhereStage<T, K extends keyof T = keyof T> = WhereStageForValue<T, T[K]>;
 

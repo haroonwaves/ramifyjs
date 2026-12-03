@@ -120,7 +120,62 @@ db.users.where('roles').allOf(['admin', 'moderator']).toArray();
 
 **Returns:** `ExecutableStage<T>` - An executable query stage
 
-**Note:** This is primarily useful for multi-entry indexed array fields.
+**Note:** This is primarily useful for multi-entry indexed array fields (and is only available on
+array fields).
+
+---
+
+### `gt(value)` / `gte(value)` / `lt(value)` / `lte(value)`
+
+Range comparisons for `number`, `string`, and `Date` fields executed in $O(\log N + K)$ over the
+sorted B+Tree index. `null`, `undefined`, and `NaN` values are excluded automatically.
+
+**Example:**
+
+```typescript
+db.users.where('age').gte(18).toArray();
+db.events.where('createdAt').lt(new Date('2026-06-01T00:00:00Z')).limit(20).toArray();
+```
+
+**Returns:** `ExecutableStage<T>`
+
+---
+
+### `between(lower, upper)`
+
+Match `number`, `string`, or `Date` values within an inclusive range (`lower <= value <= upper`).
+
+**Example:**
+
+```typescript
+db.users.where('age').between(18, 64).toArray();
+```
+
+**Parameters:**
+
+- **`lower`**: `number | string | Date` - Inclusive lower bound
+- **`upper`**: `number | string | Date` - Inclusive upper bound
+
+**Returns:** `ExecutableStage<T>`
+
+---
+
+### `startsWith(prefix)`
+
+Match `string` (or `string[]` multi-entry) values starting with `prefix` in $O(\log N + K)$ over the
+sorted B+Tree index.
+
+**Example:**
+
+```typescript
+db.users.where('name').startsWith('Al').toArray();
+```
+
+**Parameters:**
+
+- **`prefix`**: `string` - String prefix to match
+
+**Returns:** `ExecutableStage<T>`
 
 ---
 
@@ -338,11 +393,13 @@ The query API uses a type-safe fluent interface with different stages:
 
 ### `WhereStage<T, K>`
 
-Available after `where(field)`. Provides filtering operators:
+Available after `where(field)`. Exposes operators valid for the field type:
 
-- `equals(value)`
-- `anyOf(values)`
-- `allOf(values)`
+- `equals(value)` / `anyOf(values)` (all fields)
+- `allOf(values)` (array / multi-entry fields)
+- `gt(value)` / `gte(value)` / `lt(value)` / `lte(value)` / `between(lower, upper)` (`number`,
+  `string`, `Date`)
+- `startsWith(prefix)` (`string`)
 
 ### `ExecutableStage<T>`
 
