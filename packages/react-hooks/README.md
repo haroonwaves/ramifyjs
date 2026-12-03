@@ -1,15 +1,16 @@
 # @ramifyjs/react-hooks
 
-React hooks for Ramify JS - the reactive, in-memory database.
+Reactive React hooks for [Ramify JS](https://www.npmjs.com/package/@ramifyjs/core)—powered by
+`useSyncExternalStore`.
 
-Seamlessly integrate Ramify JS into your React applications with live query observers that
-automatically re-render components when data changes.
+Subscribe React components to Ramify collections with synchronous initial renders, StrictMode & SSR
+safety, and standard React dependency arrays.
 
-[Main Documentation →](https://ramifyjs.haroonwaves.com)
+[Documentation →](https://ramifyjs.haroonwaves.com/docs/api/react-hooks)
 
-[Benchmark](https://ramifyjs.haroonwaves.com/docs/guides/performance#benchmark)
+[Benchmarks →](https://ramifyjs.haroonwaves.com/docs/guides/performance#benchmark)
 
-[Core Package →](https://www.npmjs.com/package/@ramifyjs/core)
+[@ramifyjs/core →](https://www.npmjs.com/package/@ramifyjs/core)
 
 ## Install
 
@@ -23,12 +24,20 @@ yarn add @ramifyjs/react-hooks @ramifyjs/core
 
 ## Usage
 
+Pass every queried Ramify collection and any external React prop/state used inside your callback in
+the `deps` array—just like `useEffect` or `useMemo`.
+
+### Single Collection
+
 ```tsx
 import { useLiveQuery } from '@ramifyjs/react-hooks';
-import { db } from './db'; // Your Ramify instance
+import { db } from './db';
 
-function UserList() {
-	const users = useLiveQuery(() => db.users.toArray(), [db.users]);
+function ActiveUsers() {
+	const users = useLiveQuery(
+		() => db.users.where('age').gte(18).sortBy('name').toArray(),
+		[db.users]
+	);
 
 	return (
 		<ul>
@@ -40,12 +49,54 @@ function UserList() {
 }
 ```
 
+### Multiple Collections & React Props
+
+```tsx
+import { useLiveQuery } from '@ramifyjs/react-hooks';
+import { db } from './db';
+
+function UserProfile({ userId }: { userId: string }) {
+	const data = useLiveQuery(
+		() => ({
+			user: db.users.get(userId),
+			posts: db.posts.where('userId').equals(userId).toArray(),
+		}),
+		[db.users, db.posts, userId]
+	);
+
+	return (
+		<div>
+			<h2>{data.user?.name}</h2>
+			<p>{data.posts.length} posts</p>
+		</div>
+	);
+}
+```
+
+## Upgrading from `0.0.x` to `1.0.0`
+
+`useLiveQuery` now accepts a single flat `deps` array instead of `{ collections, others }` and
+renders synchronously on mount via `useSyncExternalStore`:
+
+```ts
+// Before (0.0.x)
+useLiveQuery(() => db.users.get(userId), {
+	collections: [db.users],
+	others: [userId],
+});
+
+// Now (1.0.0)
+useLiveQuery(() => db.users.get(userId), [db.users, userId]);
+```
+
 ## Features
 
-- **Live Queries**: Automatically re-render components on data updates.
-- **Type-safe**: Full TypeScript support.
-- **Simple API**: Easy to use `useLiveQuery` hook.
+- **Concurrent & SSR Safe:** Built on `useSyncExternalStore` with synchronous snapshot caching (no
+  `undefined` flash on mount).
+- **Familiar `deps` API:** Automatically separates subscribable collections from React dependencies
+  in a single `[collection, prop]` array.
+- **Type-Safe:** Infers return types directly from your synchronous query callback.
 
 ## License
 
-[LICENSE](/LICENSE)
+MIT — [LICENSE](./LICENSE)

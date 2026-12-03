@@ -1,15 +1,19 @@
 # @ramifyjs/core
 
-Reactive, in-memory database for JavaScript applications.
+Reactive, synchronous in-memory database for TypeScript and JavaScript applications.
 
-Ramify JS is environment-agnostic—built for the browser, Node.js, and Edge runtimes. It provides a
-lightweight, type-safe data store with live query observation for building reactive applications.
+Built for Browser, Edge runtimes, and Node.js—Ramify JS combines `O(log N)` B+Tree indexes, range &
+prefix queries, lazy-clone immutability, and observable collections in a zero-dependency package.
 
-[Main Documentation →](https://ramifyjs.haroonwaves.com)
+> **Important:** **Ramify JS is an in-memory store, not a durable disk database.** Data lives in
+> process memory (or browser tab session) and is cleared on restart. Need persistence? Subscribe to
+> collection change events to sync with `localStorage`, IndexedDB, or external storage.
 
-[Benchmark](https://ramifyjs.haroonwaves.com/docs/guides/performance#benchmark)
+[Documentation →](https://ramifyjs.haroonwaves.com/docs)
 
-[React Hooks →](https://www.npmjs.com/package/@ramifyjs/react-hooks)
+[Benchmarks →](https://ramifyjs.haroonwaves.com/docs/guides/performance#benchmark)
+
+[@ramifyjs/react-hooks →](https://www.npmjs.com/package/@ramifyjs/react-hooks)
 
 ## Install
 
@@ -21,36 +25,62 @@ pnpm add @ramifyjs/core
 yarn add @ramifyjs/core
 ```
 
-## Usage
+## Quick Start
 
 ```ts
 import { Ramify, defineCollection } from '@ramifyjs/core';
 
-// 1. Define your schema
-const schema = {
-	users: defineCollection<User>()({
-		primaryKey: 'id',
-		indexes: ['email'],
-	}),
+type User = {
+	id: string;
+	name: string;
+	email: string;
+	age: number;
+	tags: string[];
 };
 
-// 2. Create the store
-const db = new Ramify().createStore(schema);
+const db = Ramify.createStore({
+	users: defineCollection<User>()({
+		primaryKey: 'id',
+		indexes: ['email', 'age', 'name'],
+		multiEntry: ['tags'],
+	}),
+});
 
-// 3. Simple operations
-db.users.put({ id: 1, name: 'John Doe', email: 'john@example.com' });
+db.users.add({
+	id: '1',
+	name: 'Alice',
+	email: 'alice@example.com',
+	age: 28,
+	tags: ['admin', 'ts'],
+});
 
-const user = db.users.where({ email: 'john@example.com' }).first();
-console.log(user); // { id: 1, name: 'John Doe', email: 'john@example.com' }
+// Range queries, prefix search, sorting, and pagination
+const adults = db.users.where('age').between(18, 65).sortBy('name').limit(10).toArray();
+
+// Multi-entry array tag queries
+const tsUsers = db.users.where('tags').anyOf(['ts', 'react']).toArray();
+
+// Observe writes reactively
+const unsubscribe = db.users.subscribe((operation, keys) => {
+	console.log(operation, keys);
+});
 ```
 
 ## Features
 
-- **Type-safe**: Full TypeScript support with schema-based type inference.
-- **Reactive**: Observe changes with live queries.
-- **Fast**: In-memory operations for high-performance data access.
-- **Environment Agnostic**: Works in Browser, Node.js, and Edge.
+- **Synchronous & Fast:** Zero `async/await` or IndexedDB IPC overhead—sub-millisecond in-process
+  reads and bulk writes.
+- **B+Tree Indexes:** `O(log N)` ordered lookups, range operators (`gt`, `gte`, `lt`, `lte`,
+  `between`), string prefix (`startsWith`), and `O(K)` sorted pagination (`sortBy`, `offset`,
+  `limit`).
+- **Nested & Multi-Entry Indexing:** Index dot-notation paths (e.g. `'profile.city'`) and array
+  values (`multiEntry`) with `anyOf` / `allOf` / `noneOf`.
+- **TypeScript-First Inference:** `defineCollection<T>()(schema)` validates primary keys and index
+  paths at compile time without duplicating type maps.
+- **Lazy-Clone Immutability:** Reads return lazy copy-on-write proxies so caller mutations never
+  corrupt stored documents.
+- **Zero Dependencies:** Pure TypeScript/JavaScript across Browser, Node.js, and Edge runtimes.
 
 ## License
 
-[LICENSE](/LICENSE)
+MIT — [LICENSE](./LICENSE)
