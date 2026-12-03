@@ -173,7 +173,7 @@ export class Query<T = any, PK extends keyof T = keyof T>
 
 	each(callback: (document: T) => void): void {
 		if (!this.results) this.execute();
-		(this.results || []).forEach((element) => callback(element));
+		(this.results || []).forEach((element) => callback(createLazyCloneProxy<T>(element) as T));
 	}
 
 	count(): number {
@@ -239,7 +239,7 @@ export class Query<T = any, PK extends keyof T = keyof T>
 		}
 
 		for (const callback of this.filterCallbacks) {
-			documents = documents.filter(callback);
+			documents = documents.filter((document) => callback(createLazyCloneProxy<T>(document) as T));
 		}
 
 		if (orderField) {
@@ -286,7 +286,7 @@ export class Query<T = any, PK extends keyof T = keyof T>
 				seenPks.add(pk);
 			}
 			for (const callback of this.filterCallbacks) {
-				if (!callback(doc)) return true;
+				if (!callback(createLazyCloneProxy<T>(doc) as T)) return true;
 			}
 			if (skipped < offset) {
 				skipped++;

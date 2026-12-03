@@ -30,10 +30,9 @@ Data can be retrieved by primary key or via queries.
 
 ### Update
 
-Updates are partial and perform a shallow merge onto the existing stored record (nested objects in
-`changes` overwrite the corresponding top-level field). Use `put()` if you want full record
-replacement, and avoid holding un-cloned document references from earlier reads across `update()`
-calls.
+Updates are partial and immutable by default — `update()` clones incoming `changes` and replaces the
+stored record with a shallow-merged copy (`{ ...oldData, ...changes }`). Use `put()` when replacing
+an entire document.
 
 - **Single**: `collection.update(key, changes)`
 - **Bulk**: `collection.bulkUpdate(keys, changes)`

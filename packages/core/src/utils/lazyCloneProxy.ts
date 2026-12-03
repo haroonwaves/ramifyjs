@@ -1,3 +1,5 @@
+import { cloneValue } from '@/utils/clone.js';
+
 /**
  * Creates a Proxy that lazily clones the object only when it's modified.
  * This ensures mutations don't affect the stored data while only cloning when needed.
@@ -21,6 +23,27 @@ const MUTATING_ARRAY_METHODS = new Set([
 	'fill',
 	'copyWithin',
 ]);
+
+const MUTATING_DATE_METHODS = new Set([
+	'setTime',
+	'setMilliseconds',
+	'setUTCMilliseconds',
+	'setSeconds',
+	'setUTCSeconds',
+	'setMinutes',
+	'setUTCMinutes',
+	'setHours',
+	'setUTCHours',
+	'setDate',
+	'setUTCDate',
+	'setMonth',
+	'setUTCMonth',
+	'setFullYear',
+	'setUTCFullYear',
+	'setYear',
+]);
+
+const MUTATING_COLLECTION_METHODS = new Set(['set', 'add', 'delete', 'clear']);
 
 function getTargetAtPath(state: LazyProxyState<unknown>, path: PropertyKey[]): object {
 	let curr: unknown = state.cloned !== null ? state.cloned : state.original;
@@ -55,15 +78,51 @@ function createProxyAtPath<T extends object>(
 				};
 			}
 
+			if (target instanceof Date) {
+				const value = Reflect.get(target, prop, target);
+				if (typeof value === 'function') {
+					if (MUTATING_DATE_METHODS.has(prop as string)) {
+						return (...args: unknown[]) => {
+							state.ensureCloned();
+							const clonedDate = getTargetAtPath(state, path);
+							return (value as (...a: unknown[]) => unknown).apply(clonedDate, args);
+						};
+					}
+					return (value as (...a: unknown[]) => unknown).bind(target);
+				}
+				return value;
+			}
+
+			if (target instanceof Map || target instanceof Set) {
+				const value = Reflect.get(target, prop, target);
+				if (typeof value === 'function') {
+					if (MUTATING_COLLECTION_METHODS.has(prop as string)) {
+						return (...args: unknown[]) => {
+							state.ensureCloned();
+							const clonedCol = getTargetAtPath(state, path);
+							return (value as (...a: unknown[]) => unknown).apply(clonedCol, args);
+						};
+					}
+					return (value as (...a: unknown[]) => unknown).bind(target);
+				}
+				return value;
+			}
+
+			if (target instanceof RegExp) {
+				const value = Reflect.get(target, prop, target);
+				if (typeof value === 'function') {
+					return (...args: unknown[]) => {
+						state.ensureCloned();
+						const clonedRe = getTargetAtPath(state, path);
+						return (value as (...a: unknown[]) => unknown).apply(clonedRe, args);
+					};
+				}
+				return value;
+			}
+
 			const value = Reflect.get(target, prop);
 
-			if (
-				state.cloned === null &&
-				value !== null &&
-				typeof value === 'object' &&
-				!(value instanceof Date) &&
-				!(value instanceof RegExp)
-			) {
+			if (state.cloned === null && value !== null && typeof value === 'object') {
 				return createProxyAtPath(state, [...path, prop]);
 			}
 
@@ -123,7 +182,7 @@ export function createLazyCloneProxy<T>(original: T): T {
 		cloned: null,
 		ensureCloned() {
 			if (this.cloned === null) {
-				this.cloned = structuredClone(this.original);
+				this.cloned = cloneValue(this.original);
 			}
 			return this.cloned;
 		},

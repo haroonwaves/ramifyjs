@@ -211,4 +211,84 @@ describe('Immutability – Lazy Clone Proxy', () => {
 			expect(db.users.get(1)!.name).toBe('Alice');
 		});
 	});
+
+	/* ================================================================== */
+	/*  Strict write, update, filter, and Date immutability               */
+	/* ================================================================== */
+
+	describe('strict end-to-end immutability', () => {
+		test('mutating caller input after add() or put() does not mutate the store', () => {
+			const input = {
+				id: 99,
+				name: 'Original',
+				age: 30,
+				roles: ['viewer'],
+				active: true,
+				stats: { score: 10, level: 1 },
+			};
+			db.users.add(input);
+
+			input.name = 'MutatedOutside';
+			input.roles.push('admin');
+			input.stats.score = 999;
+
+			const stored = db.users.get(99)!;
+			expect(stored.name).toBe('Original');
+			expect(stored.roles).toEqual(['viewer']);
+			expect(stored.stats.score).toBe(10);
+			expect(db.users.where('name').equals('Original').count()).toBe(1);
+			expect(db.users.where('name').equals('MutatedOutside').count()).toBe(0);
+		});
+
+		test('update() preserves earlier snapshots and refreshes unaffected index references', () => {
+			const snapshot = db.users.get(1)!;
+			const changes = { name: 'Alice2', stats: { score: 500, level: 9 } };
+			db.users.update(1, changes);
+
+			// Mutating caller's changes object afterwards must not affect stored record
+			changes.stats.score = 12345;
+
+			// Earlier snapshot stays untouched
+			expect(snapshot.name).toBe('Alice');
+			expect(snapshot.stats.score).toBe(100);
+
+			// Fresh read and unaffected index queries see the new record
+			expect(db.users.get(1)!.name).toBe('Alice2');
+			expect(db.users.get(1)!.stats.score).toBe(500);
+			expect(db.users.where('active').equals(true).first()!.name).toBe('Alice2');
+		});
+
+		test('mutating document inside filter() callback does not affect the store', () => {
+			const result = db.users
+				.filter((u) => {
+					u.name = 'MutatedInFilter';
+					u.roles.push('hacker');
+					return u.id === 1;
+				})
+				.toArray();
+
+			expect(result).toHaveLength(1);
+			expect(db.users.get(1)!.name).toBe('Alice');
+			expect(db.users.get(1)!.roles).toEqual(['admin', 'editor']);
+		});
+
+		test('mutating Date fields on returned documents does not affect the store', () => {
+			type Event = { id: number; createdAt: Date };
+			const eventDb = new Ramify().createStore<{ events: Schema<Event, 'id'> }>({
+				events: { primaryKey: 'id', indexes: ['createdAt'] },
+			});
+			const initialDate = new Date('2025-01-15T00:00:00.000Z');
+			eventDb.events.add({ id: 1, createdAt: initialDate });
+
+			// Mutating input Date does not affect store
+			initialDate.setUTCFullYear(1999);
+			expect(eventDb.events.get(1)!.createdAt.getUTCFullYear()).toBe(2025);
+
+			// Mutating returned Date clones lazily and does not affect store
+			const ev = eventDb.events.get(1)!;
+			ev.createdAt.setUTCFullYear(2099);
+			expect(ev.createdAt.getUTCFullYear()).toBe(2099);
+			expect(eventDb.events.get(1)!.createdAt.getUTCFullYear()).toBe(2025);
+		});
+	});
 });

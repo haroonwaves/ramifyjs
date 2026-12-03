@@ -11,6 +11,7 @@ import type {
 	WhereStage,
 	WhereStageNested,
 } from '@/types';
+import { cloneValue } from '@/utils/clone.js';
 import { getNestedValue } from '@/utils/getNestedValue';
 import { createLazyCloneProxy } from '@/utils/lazyCloneProxy.js';
 import { normalizeKey } from '@/utils/normalizeKey.js';
@@ -92,10 +93,11 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 			this.sortedPrimaryKeys.insert(key);
 		}
 
-		this.data.set(key, document); // Add to primary Map
-		for (const index of [...this.indexes, ...this.multiEntryIndexes]) {
-			this.addToIndex(index, document); // Add to index Map
-		}
+		const storedDoc: T = cloneValue(document);
+
+		this.data.set(key, storedDoc); // Add to primary Map
+		for (const index of this.indexes) this.addToIndex(index, storedDoc);
+		for (const index of this.multiEntryIndexes) this.addToIndex(index, storedDoc);
 
 		if (!this.batchOperationInProgress) {
 			this.observer.notify(exists ? 'update' : 'create', [rawKey]);
@@ -168,14 +170,27 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 		const isPrimaryKeyUpdate =
 			changes[this.primaryKey] !== undefined && normalizeKey(changes[this.primaryKey]) !== normKey;
 
-		const allIndexes = [...this.indexes, ...this.multiEntryIndexes];
+		if (isPrimaryKeyUpdate) {
+			assert(
+				isPrimitive(changes[this.primaryKey]),
+				`Ramify: Primary key "${String(this.primaryKey)}" must be a primitive value (string, number, boolean, Date). Got ${typeof changes[this.primaryKey]}.`
+			);
+		}
 
-		const affectedIndexes = isPrimaryKeyUpdate
-			? allIndexes
-			: allIndexes.filter((idx) => {
-					const rootField = idx.split('.')[0];
-					return rootField in changes;
-				});
+		const affectedIndexes: string[] = [];
+		const unaffectedIndexes: string[] = [];
+		if (isPrimaryKeyUpdate) {
+			affectedIndexes.push(...this.indexes, ...this.multiEntryIndexes);
+		} else {
+			for (const idx of this.indexes) {
+				if (idx.split('.')[0] in changes) affectedIndexes.push(idx);
+				else unaffectedIndexes.push(idx);
+			}
+			for (const idx of this.multiEntryIndexes) {
+				if (idx.split('.')[0] in changes) affectedIndexes.push(idx);
+				else unaffectedIndexes.push(idx);
+			}
+		}
 
 		for (const idx of affectedIndexes) {
 			this.removeFromIndex(idx, oldData);
@@ -186,18 +201,16 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 			this.sortedPrimaryKeys.remove(normKey);
 		}
 
-		Object.assign(oldData, changes);
+		const clonedChanges: Partial<T> = cloneValue(changes);
+		const newData: T = { ...oldData, ...clonedChanges };
 
-		const returnKey = isPrimaryKeyUpdate ? (changes[this.primaryKey] as T[Pk]) : key;
-		if (isPrimaryKeyUpdate) {
-			const newNormPk = normalizeKey(returnKey);
-			this.data.set(newNormPk, oldData);
-			this.sortedPrimaryKeys.insert(newNormPk);
-		}
+		const returnKey = isPrimaryKeyUpdate ? newData[this.primaryKey] : key;
+		const newNormPk = isPrimaryKeyUpdate ? normalizeKey(returnKey) : normKey;
 
-		for (const idx of affectedIndexes) {
-			this.addToIndex(idx, oldData);
-		}
+		this.data.set(newNormPk, newData);
+		if (isPrimaryKeyUpdate) this.sortedPrimaryKeys.insert(newNormPk);
+		for (const idx of affectedIndexes) this.addToIndex(idx, newData);
+		for (const idx of unaffectedIndexes) this.refreshIndexReference(idx, newNormPk, newData);
 
 		if (!this.batchOperationInProgress) this.observer.notify('update', [returnKey]);
 		return returnKey;
@@ -336,6 +349,18 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 				`Ramify: Index "${index}" must be a primitive value (string, number, boolean, Date). Got ${typeof value}.`
 			);
 			this.addToMap(index, value, document);
+		}
+	}
+
+	private refreshIndexReference(index: string, normPk: unknown, document: T): void {
+		const value = getNestedValue(document as unknown as Record<string, unknown>, index);
+		const indexMap = this.indexMaps[index];
+		if (!indexMap) return;
+
+		if (this.multiEntryIndexes.includes(index) && Array.isArray(value)) {
+			for (const entry of value) indexMap.get(normalizeKey(entry))?.set(normPk, document);
+		} else {
+			indexMap.get(normalizeKey(value))?.set(normPk, document);
 		}
 	}
 
