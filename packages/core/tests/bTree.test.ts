@@ -104,4 +104,52 @@ describe('BTree', () => {
 		const sorted = [...values].sort(compareKeys);
 		expect(sorted).toEqual([false, true, 2, 10, 'a', 'b', null, undefined]);
 	});
+
+	test('forEachRange visits exact subranges in asc and desc order', () => {
+		const tree = new BTree<number>(4);
+		for (let i = 1; i <= 30; i++) tree.insert(i * 10);
+
+		const collect = (range: Parameters<typeof tree.forEachRange>[0], dir: 'asc' | 'desc') => {
+			const out: number[] = [];
+			tree.forEachRange(range, dir, (k) => {
+				out.push(k);
+			});
+			return out;
+		};
+
+		expect(
+			collect(
+				{
+					hasLower: true,
+					lower: 55,
+					includeLower: true,
+					hasUpper: true,
+					upper: 95,
+					includeUpper: true,
+				},
+				'asc'
+			)
+		).toEqual([60, 70, 80, 90]);
+
+		expect(
+			collect(
+				{
+					hasLower: true,
+					lower: 60,
+					includeLower: false,
+					hasUpper: true,
+					upper: 90,
+					includeUpper: false,
+				},
+				'desc'
+			)
+		).toEqual([80, 70]);
+
+		expect(collect({ hasLower: true, lower: 280, includeLower: true }, 'asc')).toEqual([
+			280, 290, 300,
+		]);
+		expect(collect({ hasUpper: true, upper: 30, includeUpper: false }, 'desc')).toEqual([20, 10]);
+		expect(collect({ hasLower: true, lower: 999 }, 'asc')).toEqual([]);
+		expect(collect({ hasUpper: true, upper: 5 }, 'desc')).toEqual([]);
+	});
 });

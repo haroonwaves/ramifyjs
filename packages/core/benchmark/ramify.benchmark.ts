@@ -271,25 +271,22 @@ function run() {
 		.add('bulkGet(50 ids)', () => {
 			db.messages.bulkGet(Array.from({ length: 50 }, (_, i) => `msg-${i + 1}`));
 		})
-		.add('has(id)', () => {
-			db.messages.has('msg-1');
-		})
-		.add('count()', () => {
-			db.messages.count();
-		})
 
-		// Index queries
+		// Index & range queries
 		.add('where(criteriaObject)', () => {
 			db.messages.where({ channelId: 'general' }).toArray();
-		})
-		.add('where(index).equals()', () => {
-			db.messages.where('channelId').equals('general').toArray();
 		})
 		.add('where(index).anyOf()', () => {
 			db.messages.where('tags').anyOf(['urgent', 'question']).toArray();
 		})
 		.add('where(multiEntry).allOf()', () => {
 			db.messages.where('tags').allOf(['urgent', 'question']).toArray();
+		})
+		.add('where(index).between().limit(50)', () => {
+			db.messages.where('senderId').between('user-10', 'user-20').limit(50).toArray();
+		})
+		.add('where(pk).startsWith().limit(50)', () => {
+			db.messages.where('id').startsWith('msg-99').limit(50).toArray();
 		})
 
 		// Sort & pagination queries
@@ -298,9 +295,6 @@ function run() {
 		})
 		.add('sortBy(index).limit(50)', () => {
 			db.messages.sortBy('senderId').limit(50).toArray();
-		})
-		.add('sortBy(index).reverse().limit(50)', () => {
-			db.messages.sortBy('senderId').reverse().limit(50).toArray();
 		})
 		.add('sortBy(pk).limit(50).offset(1000)', () => {
 			db.messages.sortBy('id').limit(50).offset(1000).toArray();

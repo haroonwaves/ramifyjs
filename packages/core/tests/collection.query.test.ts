@@ -569,4 +569,190 @@ describe('Collection – Query pipeline', () => {
 			).toEqual([2, 1, 3]);
 		});
 	});
+
+	/* ================================================================== */
+	/*  Range queries (.gt, .gte, .lt, .lte, .between, .startsWith)       */
+	/* ================================================================== */
+
+	describe('range queries', () => {
+		test('gt, gte, lt, lte, and between work on numeric indexes and primary keys', () => {
+			// Seeded ages: Cara(22), Alice(25), Bob(30), Daniel(40)
+			expect(
+				db.users
+					.where('age')
+					.gt(25)
+					.toArray()
+					.map((u) => u.name)
+			).toEqual(['Bob', 'Daniel']);
+			expect(
+				db.users
+					.where('age')
+					.gte(25)
+					.toArray()
+					.map((u) => u.name)
+			).toEqual(['Alice', 'Bob', 'Daniel']);
+			expect(
+				db.users
+					.where('age')
+					.lt(30)
+					.toArray()
+					.map((u) => u.name)
+			).toEqual(['Cara', 'Alice']);
+			expect(
+				db.users
+					.where('age')
+					.lte(30)
+					.toArray()
+					.map((u) => u.name)
+			).toEqual(['Cara', 'Alice', 'Bob']);
+
+			expect(
+				db.users
+					.where('age')
+					.between(25, 30)
+					.toArray()
+					.map((u) => u.name)
+			).toEqual(['Alice', 'Bob']);
+			expect(
+				db.users
+					.where('age')
+					.between(25, 25)
+					.toArray()
+					.map((u) => u.name)
+			).toEqual(['Alice']);
+			expect(db.users.where('age').between(40, 20).toArray()).toEqual([]);
+
+			// Primary key range
+			expect(
+				db.users
+					.where('id')
+					.between(2, 3)
+					.toArray()
+					.map((u) => u.id)
+			).toEqual([2, 3]);
+		});
+
+		test('startsWith and string comparisons work in ascending and descending order', () => {
+			type Named = { id: number; name: string; tags: string[] };
+			const store = new Ramify().createStore<{ items: Schema<Named, 'id'> }>({
+				items: { primaryKey: 'id', indexes: ['name'], multiEntry: ['tags'] },
+			});
+			store.items.bulkAdd([
+				{ id: 1, name: 'Alice', tags: ['alpha', 'app'] },
+				{ id: 2, name: 'Alicia', tags: ['app'] },
+				{ id: 3, name: 'Bob', tags: ['beta'] },
+				{ id: 4, name: 'Al', tags: ['art'] },
+			]);
+
+			expect(
+				store.items
+					.where('name')
+					.startsWith('Al')
+					.toArray()
+					.map((i) => i.name)
+			).toEqual(['Al', 'Alice', 'Alicia']);
+
+			expect(
+				store.items
+					.where('name')
+					.startsWith('Al')
+					.sortBy('name')
+					.reverse()
+					.limit(2)
+					.toArray()
+					.map((i) => i.name)
+			).toEqual(['Alicia', 'Alice']);
+
+			// multiEntry deduplicates when multiple entries match prefix
+			expect(
+				store.items
+					.where('tags')
+					.startsWith('a')
+					.toArray()
+					.map((i) => i.id)
+			).toEqual([1, 2, 4]);
+		});
+
+		test('works on Date indexes and skips null / undefined / NaN values', () => {
+			type Event = { id: number; at: Date; rank?: number | null };
+			const store = new Ramify().createStore<{ events: Schema<Event, 'id'> }>({
+				events: { primaryKey: 'id', indexes: ['at', 'rank'] },
+			});
+			store.events.bulkAdd([
+				{ id: 1, at: new Date('2026-01-01T00:00:00Z'), rank: 10 },
+				{ id: 2, at: new Date('2026-02-01T00:00:00Z'), rank: null },
+				{ id: 3, at: new Date('2026-03-01T00:00:00Z'), rank: 30 },
+				{ id: 4, at: new Date('2026-04-01T00:00:00Z'), rank: undefined },
+				{ id: 5, at: new Date('2026-05-01T00:00:00Z'), rank: 20 },
+			]);
+
+			expect(
+				store.events
+					.where('at')
+					.between(new Date('2026-02-01T00:00:00Z'), new Date('2026-04-01T00:00:00Z'))
+					.toArray()
+					.map((e) => e.id)
+			).toEqual([2, 3, 4]);
+
+			expect(
+				store.events
+					.where('rank')
+					.gt(5)
+					.toArray()
+					.map((e) => e.id)
+			).toEqual([1, 5, 3]);
+			expect(
+				store.events
+					.where('rank')
+					.lt(25)
+					.toArray()
+					.map((e) => e.id)
+			).toEqual([1, 5]);
+			expect(store.events.where('rank').gt(NaN).toArray()).toEqual([]);
+		});
+
+		test('supports chaining filter, sortBy (different field), limit, offset, first, last, modify, delete', () => {
+			// Active users with age >= 22: Cara(22), Alice(25), Daniel(40)
+			expect(db.users.where('age').gte(22).first()?.name).toBe('Cara');
+			expect(db.users.where('age').gte(22).last()?.name).toBe('Daniel');
+			expect(db.users.where('age').lt(35).last()?.name).toBe('Bob');
+
+			// Sort by a different field after range query
+			expect(
+				db.users
+					.where('age')
+					.gte(25)
+					.sortBy('name')
+					.reverse()
+					.limit(2)
+					.offset(1)
+					.toArray()
+					.map((u) => u.name)
+			).toEqual(['Bob', 'Alice']);
+
+			// Filter + modify
+			db.users
+				.where('age')
+				.between(22, 35)
+				.filter((u) => u.active)
+				.modify({ active: false });
+			expect(db.users.get(1)!.active).toBe(false);
+			expect(db.users.get(3)!.active).toBe(false);
+			expect(db.users.get(4)!.active).toBe(true);
+
+			// Delete range
+			db.users.where('age').lt(26).delete();
+			expect(db.users.count()).toBe(2);
+		});
+
+		test('enforces type restrictions for range and startsWith operators', () => {
+			const invalidRangeChecks = () => {
+				// @ts-expect-error gt is not available on boolean fields
+				db.users.where('active').gt(true);
+				// @ts-expect-error startsWith is not available on numeric fields
+				db.users.where('age').startsWith('2');
+			};
+			expect(typeof invalidRangeChecks).toBe('function');
+		});
+	});
 });
