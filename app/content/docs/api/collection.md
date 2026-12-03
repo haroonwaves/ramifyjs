@@ -399,14 +399,17 @@ db.users.filter((u) => u.name.startsWith('A'));
 
 ### `sortBy(field)`
 
-Returns a query ordered by the specified field. Supports both top-level and nested fields.
+Returns a query ordered by the specified field. Supports both top-level and nested fields. The field
+must be a primary key or an index (throws otherwise) and streams directly from a balanced B+Tree
+index.
 
 **Example:**
 
 ```typescript
+// Assumes 'name' and 'stats.score' are indexed in the schema
 db.users.sortBy('name').toArray();
 
-// Sort by nested field
+// Sort by nested indexed field
 db.users.sortBy('stats.score').toArray();
 ```
 
@@ -450,7 +453,7 @@ db.users.limit(10).offset(5).toArray();
 
 - **`count`**: `number` - Number of results to skip
 
-**Returns:** `LimitedStage<T>` - A limited query stage
+**Returns:** `OffsetStage<T>` - A paginated query stage
 
 ---
 
@@ -537,5 +540,22 @@ The primary key field name.
 **Type:** `Array<NestedKeyOf<T>>`
 
 Array of indexed field names (excluding multi-entry indexes).
+
+---
+
+### `multiEntryIndexes`
+
+**Type:** `string[]`
+
+Array of multi-entry indexed field names.
+
+---
+
+### `_indexes`
+
+**Type:** `{ primary: Pk; indexes: string[]; multiEntryIndexes: string[] }`
+
+Returns a summary object containing the collection's primary key, secondary indexes, and multi-entry
+indexes.
 
 ---

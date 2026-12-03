@@ -26,6 +26,9 @@ pnpm install
 # Build all packages
 pnpm build
 
+# Run tests
+pnpm test
+
 # Run type checking
 pnpm type-check
 
@@ -34,6 +37,9 @@ pnpm lint
 
 # Format code
 pnpm format
+
+# Run full validation (lint, format check, type-check, and tests)
+pnpm check
 
 # Run benchmarks (default: 100k records)
 pnpm benchmark

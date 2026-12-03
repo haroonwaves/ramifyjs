@@ -30,7 +30,10 @@ Data can be retrieved by primary key or via queries.
 
 ### Update
 
-Updates are partial and immutable by default (they replace the internal record).
+Updates are partial and perform a shallow merge onto the existing stored record (nested objects in
+`changes` overwrite the corresponding top-level field). Use `put()` if you want full record
+replacement, and avoid holding un-cloned document references from earlier reads across `update()`
+calls.
 
 - **Single**: `collection.update(key, changes)`
 - **Bulk**: `collection.bulkUpdate(keys, changes)`

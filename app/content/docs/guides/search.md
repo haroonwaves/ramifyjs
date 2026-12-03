@@ -21,8 +21,8 @@ enough.
 const searchQuery = 'john';
 
 const results = db.users
-	.filter((user) => user.name.toLowerCase().includes(searchQuery.toLowerCase()));
-	.toArray()
+	.filter((user) => user.name.toLowerCase().includes(searchQuery.toLowerCase()))
+	.toArray();
 ```
 
 ## Strategy 2: Multi-Entry Indexing (Tagging)

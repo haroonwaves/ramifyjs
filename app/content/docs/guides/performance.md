@@ -16,14 +16,15 @@ performance best practices ensures your application remains buttery smooth.
 
 Indexes are the single most important factor for read performance in `where` queries.
 
-- **Always index fields used in `where` clauses** for exact-match filtering (`equals`, `anyOf`,
-  `allOf`).
-- **Note**: Indexes do NOT improve sorting. Sorting uses JavaScript's `Array.sort()` on the filtered
-  results, regardless of whether the field is indexed. Indexes only optimize the initial filtering
-  step.
-- **Over-indexing Warning**: Each index slows down write operations because every add/update/delete
-  must update all indexes. However, memory impact is minimal since indexes store references to
-  documents, not copies.
+- **Always index fields used in `where` and `sortBy` clauses**:
+  - `where()` queries run in $O(1)$ exact-match filtering (`equals`, `anyOf`, `allOf`).
+  - `sortBy()` requires the target field to be a primary key or an index. Direct `sortBy()` queries
+    stream from a balanced B+Tree in $O(\text{offset} + \text{limit})$ when paginated, avoiding a
+    full-collection sort; filtered `where()` queries sort only the matching subset.
+- **Over-indexing Warning**: Each index adds write overhead to add/put/delete and to update calls
+  that modify that indexed field. Memory overhead is much lower than duplicating documents because
+  indexes store document references, though high-cardinality and multiEntry indexes still allocate
+  per-value Map buckets and BTree key entries.
 
 ### 2. Batch Operations
 
@@ -63,7 +64,7 @@ Live Queries are powerful but come with overhead.
 | Scenario                  | Heap Used (MB) |
 | ------------------------- | -------------- |
 | Empty DB                  | 12.17          |
-| After Load (100k records) | 99.00          |
+| After Load (100k records) | 95.59          |
 
 ---
 
@@ -71,24 +72,29 @@ Live Queries are powerful but come with overhead.
 
 **Dataset:** 100k messages
 
-| Operation                 |     ms/op |     Ops/sec |    ±% | Samples |
-| ------------------------- | --------: | ----------: | ----: | ------: |
-| get(id)                   |  0.000054 |  18,675,870 |  0.37 |      99 |
-| bulkGet(50 ids)           |  0.005611 |     178,207 |  0.13 |      99 |
-| has(id)                   |  0.000004 | 248,710,748 |  6.10 |      71 |
-| count()                   |  0.000004 | 253,988,630 |  7.31 |      72 |
-| where(criteriaObject)     | 11.045351 |          91 |  4.86 |      68 |
-| where(index).equals()     | 11.032157 |          91 |  5.44 |      68 |
-| where(index).anyOf()      | 33.308149 |          30 |  5.26 |      55 |
-| where(multiEntry).allOf() | 14.298829 |          70 |  1.72 |      74 |
-| add(doc)                  |  0.003268 |     305,978 |  4.55 |      75 |
-| put(doc)                  |  0.004364 |     229,135 | 14.55 |      83 |
-| update(id, changes)       |  0.000208 |   4,808,064 |  0.22 |      98 |
-| bulkPut(100 docs)         |  0.411308 |       2,431 | 14.37 |      81 |
-| bulkUpdate(50 ids)        |  0.013104 |      76,314 |  0.19 |      99 |
-| where(index).modify()     | 30.720711 |          33 |  0.72 |      53 |
-| delete(id)                |  0.000036 |  27,511,534 |  2.33 |      87 |
-| bulkDelete(100 ids)       |  0.003403 |     293,837 |  0.76 |      93 |
+| Operation                            |     ms/op |     Ops/sec |    ±% | Samples |
+| ------------------------------------ | --------: | ----------: | ----: | ------: |
+| get(id)                              |  0.000060 |  16,615,194 |  1.25 |      99 |
+| bulkGet(50 ids)                      |  0.005557 |     179,957 |  0.25 |      99 |
+| has(id)                              |  0.000004 | 257,130,123 |  5.27 |      84 |
+| count()                              |  0.000004 | 270,820,147 |  4.03 |      78 |
+| where(criteriaObject)                | 10.961930 |          91 |  5.25 |      70 |
+| where(index).equals()                | 10.523683 |          95 |  5.37 |      70 |
+| where(index).anyOf()                 | 31.204118 |          32 |  4.53 |      58 |
+| where(multiEntry).allOf()            | 13.559941 |          74 |  0.89 |      78 |
+| sortBy(pk).limit(50)                 |  0.003213 |     311,281 |  0.14 |     100 |
+| sortBy(index).limit(50)              |  0.002933 |     341,006 |  0.12 |     101 |
+| sortBy(index).reverse().limit(50)    |  0.004146 |     241,182 |  0.18 |      99 |
+| sortBy(pk).limit(50).offset(1000)    |  0.023663 |      42,260 |  0.68 |      97 |
+| where(index).sortBy(index).limit(50) |  4.590273 |         218 |  1.29 |      87 |
+| add(doc)                             |  0.003466 |     288,500 |  4.52 |      74 |
+| put(doc)                             |  0.004418 |     226,338 | 18.98 |      81 |
+| update(id, changes)                  |  0.000204 |   4,899,745 |  0.22 |      98 |
+| bulkPut(100 docs)                    |  0.442941 |       2,258 | 15.43 |      83 |
+| bulkUpdate(50 ids)                   |  0.013211 |      75,697 |  0.34 |      99 |
+| where(index).modify()                | 38.829324 |          26 | 30.20 |      54 |
+| delete(id)                           |  0.000036 |  27,815,063 |  2.43 |      85 |
+| bulkDelete(100 ids)                  |  0.003324 |     300,832 |  1.03 |      91 |
 
 ---
 
