@@ -39,10 +39,8 @@ you can only call `.where('field')` or `.where({ field: value })` if `field` is 
 ### Execution Model
 
 Queries in Ramify are synchronous. Methods that return documents (`get`, `bulkGet`, `toArray`,
-`first`, `last`) wrap results in "lazy" copy-on-write proxies (`structuredClone` on first mutation),
-so modifying properties or arrays on returned documents persists on your local copy without
-affecting the underlying store data. Note that `.filter()` callbacks inspect the raw internal
-documents for performance, so avoid mutating documents inside `.filter()`.
+`first`, `last`) as well as `.filter()` and `.each()` callbacks wrap documents in "lazy"
+copy-on-write proxies.
 
 ## Examples
 
