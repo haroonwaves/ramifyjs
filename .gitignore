@@ -13,3 +13,4 @@ next-env.d.ts
 
 # Performance tracking
 packages/core/benchmark/benchmark.md
+packages/core/benchmark/benchmark-*.md

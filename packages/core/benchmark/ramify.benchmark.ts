@@ -31,7 +31,22 @@ type Message = {
 
 const SIZE = Number(process.argv[2]) || 100_000;
 const OUT_DIR = path.resolve(process.cwd(), 'benchmark');
-const OUT_FILE = path.join(OUT_DIR, 'benchmark.md');
+
+function getNextOutFile(dir: string): string {
+	let maxSerial = 0;
+
+	if (fs.existsSync(dir)) {
+		for (const file of fs.readdirSync(dir)) {
+			const match = /^benchmark-(\d+)\.md$/.exec(file);
+			if (match) {
+				const serial = Number(match[1]);
+				if (serial > maxSerial) maxSerial = serial;
+			}
+		}
+	}
+
+	return path.join(dir, `benchmark-${maxSerial + 1}.md`);
+}
 
 /* --------------------------------- */
 /*      Environment Detection        */
@@ -144,6 +159,8 @@ interface BenchmarkResult {
 function writeMarkdown(seedInfo: any, results: BenchmarkResult[], env: any, memoryStats: any) {
 	if (!fs.existsSync(OUT_DIR)) fs.mkdirSync(OUT_DIR, { recursive: true });
 
+	const outFile = getNextOutFile(OUT_DIR);
+
 	let md = `# Ramify Performance Benchmark\n\n`;
 	md += `> Benchmarked using [Benchmark.js](https://benchmarkjs.com/) for statistically significant results.\n\n`;
 
@@ -178,8 +195,8 @@ function writeMarkdown(seedInfo: any, results: BenchmarkResult[], env: any, memo
 	md += `\n---\n\n`;
 	md += `*All benchmarks run until achieving statistical significance.*\n`;
 
-	fs.writeFileSync(OUT_FILE, md, 'utf8');
-	console.log(`\n✓ Results written to ${OUT_FILE}\n`);
+	fs.writeFileSync(outFile, md, { encoding: 'utf8', flag: 'wx' });
+	console.log(`\n✓ Results written to ${outFile}\n`);
 }
 
 /* --------------------------------- */
