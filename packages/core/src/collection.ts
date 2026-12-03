@@ -16,7 +16,6 @@ import { getNestedValue } from '@/utils/getNestedValue';
 import { createLazyCloneProxy } from '@/utils/lazyCloneProxy.js';
 import { normalizeKey } from '@/utils/normalizeKey.js';
 import { BTree } from '@/utils/bTree.js';
-import assert from 'assert';
 
 /*
 	data => Map<normalizedPk, document>
@@ -25,6 +24,13 @@ import assert from 'assert';
 */
 
 export type CollectionOperation = 'create' | 'update' | 'delete' | 'clear';
+
+/**
+ * Runtime assertion helper avoiding Node's built-in `assert` module for browser/edge compatibility.
+ */
+function assert(condition: unknown, message: string): asserts condition {
+	if (!condition) throw new Error(message);
+}
 
 function isPrimitive(value: unknown): boolean {
 	if (value === null || value === undefined) return true;
