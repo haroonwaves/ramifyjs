@@ -36,13 +36,10 @@ describe('useLiveQuery', () => {
 			({ unrelated }: { unrelated: number }) => {
 				renderCount++;
 				void unrelated;
-				return useLiveQuery(
-					() => {
-						queryCalls++;
-						return db.users.sortBy('age').toArray();
-					},
-					{ collections: [db.users], others: [] }
-				);
+				return useLiveQuery(() => {
+					queryCalls++;
+					return db.users.sortBy('age').toArray();
+				}, [db.users]);
 			},
 			{ initialProps: { unrelated: 1 } }
 		);
@@ -62,10 +59,7 @@ describe('useLiveQuery', () => {
 		db.users.add({ id: 1, name: 'Alice', age: 30, active: true });
 
 		const { result } = renderHook(() =>
-			useLiveQuery(() => db.users.sortBy('age').toArray(), {
-				collections: [db.users],
-				others: [],
-			})
+			useLiveQuery(() => db.users.sortBy('age').toArray(), [db.users])
 		);
 
 		expect(result.current.map((u) => u.name)).toEqual(['Alice']);
@@ -114,10 +108,7 @@ describe('useLiveQuery', () => {
 		const { rerender, unmount } = renderHook(
 			({ label }: { label: string }) => {
 				void label;
-				return useLiveQuery(() => db.users.count(), {
-					collections: [db.users],
-					others: [],
-				});
+				return useLiveQuery(() => db.users.count(), [db.users, label]);
 			},
 			{ initialProps: { label: 'a' } }
 		);
@@ -142,13 +133,10 @@ describe('useLiveQuery', () => {
 		const { result, rerender } = renderHook(
 			({ tick }: { tick: number }) => {
 				void tick;
-				return useLiveQuery(
-					() => {
-						calls++;
-						return db.users.get(99) ?? null;
-					},
-					{ collections: [db.users], others: [] }
-				);
+				return useLiveQuery(() => {
+					calls++;
+					return db.users.get(99) ?? null;
+				}, [db.users]);
 			},
 			{ initialProps: { tick: 1 } }
 		);
@@ -167,7 +155,7 @@ describe('useLiveQuery', () => {
 		expect(calls).toBe(2);
 	});
 
-	test('recomputes when `others` dependencies or multiple collections change', () => {
+	test('recomputes when React dependencies or multiple collections change', () => {
 		const db = createTestStore();
 		db.users.bulkAdd([
 			{ id: 1, name: 'Alice', age: 25, active: true },
@@ -178,34 +166,44 @@ describe('useLiveQuery', () => {
 			{ id: 'p2', userId: 2, title: 'Second' },
 		]);
 
+		let calls = 0;
 		const { result, rerender } = renderHook(
-			({ userId }: { userId: number }) =>
-				useLiveQuery(
-					() => ({
+			({ userId, unrelated }: { userId: number; unrelated: number }) => {
+				void unrelated;
+				return useLiveQuery(() => {
+					calls++;
+					return {
 						user: db.users.get(userId),
 						posts: db.posts.where('userId').equals(userId).toArray(),
-					}),
-					{ collections: [db.users, db.posts], others: [userId] }
-				),
-			{ initialProps: { userId: 1 } }
+					};
+				}, [db.users, db.posts, userId]);
+			},
+			{ initialProps: { userId: 1, unrelated: 1 } }
 		);
 
 		expect(result.current.user?.name).toBe('Alice');
 		expect(result.current.posts.map((p) => p.title)).toEqual(['First']);
+		expect(calls).toBe(1);
 
 		act(() => {
 			db.posts.add({ id: 'p3', userId: 1, title: 'Ramify' });
 		});
 		expect(result.current.posts.map((p) => p.title)).toEqual(['First', 'Ramify']);
+		expect(calls).toBe(2);
 
 		act(() => {
 			db.users.update(1, { name: 'Alicia' });
 		});
 		expect(result.current.user?.name).toBe('Alicia');
+		expect(calls).toBe(3);
 
-		rerender({ userId: 2 });
+		rerender({ userId: 1, unrelated: 2 });
+		expect(calls).toBe(3);
+
+		rerender({ userId: 2, unrelated: 2 });
 		expect(result.current.user?.name).toBe('Bob');
 		expect(result.current.posts.map((p) => p.title)).toEqual(['Second']);
+		expect(calls).toBe(4);
 	});
 
 	test('re-subscribes when collection instances change and unsubscribes cleanly on unmount', () => {
@@ -217,13 +215,10 @@ describe('useLiveQuery', () => {
 		let activeCalls = 0;
 		const { result, rerender, unmount } = renderHook(
 			({ collection }: { collection: typeof storeA.users }) =>
-				useLiveQuery(
-					() => {
-						activeCalls++;
-						return collection.toArray().map((u) => u.name);
-					},
-					{ collections: [collection], others: [] }
-				),
+				useLiveQuery(() => {
+					activeCalls++;
+					return collection.toArray().map((u) => u.name);
+				}, [collection]),
 			{ initialProps: { collection: storeA.users } }
 		);
 
@@ -258,10 +253,7 @@ describe('useLiveQuery', () => {
 		db.users.add({ id: 1, name: 'Alice', age: 25, active: true });
 
 		function StrictList() {
-			const names = useLiveQuery(() => db.users.toArray().map((u) => u.name), {
-				collections: [db.users],
-				others: [],
-			});
+			const names = useLiveQuery(() => db.users.toArray().map((u) => u.name), [db.users]);
 			return React.createElement('div', null, names.join(','));
 		}
 
@@ -277,10 +269,7 @@ describe('useLiveQuery', () => {
 		expect(container.textContent).toBe('Alice,Bob');
 
 		function SsrComponent() {
-			const count = useLiveQuery(() => db.users.count(), {
-				collections: [db.users],
-				others: [],
-			});
+			const count = useLiveQuery(() => db.users.count(), [db.users]);
 			return React.createElement('span', null, String(count));
 		}
 

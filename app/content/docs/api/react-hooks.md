@@ -12,9 +12,10 @@ reactively update when database content changes.
 
 ---
 
-## `useLiveQuery<T>(callback, dependencies)`
+## `useLiveQuery<T>(callback, deps)`
 
-Executes the callback immediately and re-executes it whenever the dependent collections change.
+Executes the callback immediately and re-executes it whenever any dependent collection or React
+dependency changes.
 
 **Example:**
 
@@ -27,12 +28,8 @@ function MyComponent() {
 			// Your query logic here
 			return db.users.where('status').equals('active').toArray();
 		},
-		{
-			// Dependencies to watch for database changes
-			collections: [db.users],
-			// Other React dependencies (like props or state)
-			others: [],
-		}
+		// List every collection and React value referenced inside the callback
+		[db.users]
 	);
 
 	return <div>{data?.length}</div>;
@@ -45,20 +42,20 @@ function MyComponent() {
    - A synchronous function that queries the database
    - Runs on mount and whenever dependencies change
    - Should return the query result
-   - **Performance Note**: The callback runs on every render _and_ every database change. Keep it
+   - **Performance Note**: The callback re-runs on database changes and dependency changes. Keep it
      fast. For expensive transformations, use `useMemo` on the query result rather than in the
      callback.
 
-2. **`dependencies`**: `{ collections: readonly Subscribable[]; others: readonly unknown[] }`
-   - **`collections`**: `readonly Subscribable[]`
-     - Array of collections to observe
-     - When these collections emit a change (add/update/delete), the hook re-runs the callback
-     - **Requirement**: Must include all collections queried in the callback. If a collection is
-       omitted, the component won't update when that collection changes.
-   - **`others`**: `readonly unknown[]`
-     - Array of standard React dependencies (like `useEffect` deps)
-     - If these change, the hook also re-runs
-     - Include props, state, or other values used in the callback
+2. **`deps`**: `readonly unknown[]` (works just like React's `useEffect` / `useMemo` dependency
+   array)
+   - Include **every Ramify collection** (`Subscribable`) queried inside the callback (e.g.
+     `db.users`)
+   - Include **every React prop, state value, or outer variable** used inside the callback (e.g.
+     `userId`)
+   - `useLiveQuery` automatically separates subscribable collections (to observe `create`, `update`,
+     `delete`, and `clear` events) from standard React dependencies
+   - **Important**: If you omit a queried collection or outer variable from `deps`, the component
+     won't update when that data changes
 
 Where `Subscribable` is defined as:
 
@@ -71,8 +68,8 @@ type Subscribable = {
 **Returns:** `T`
 
 - Executes `callback()` synchronously during the initial render and returns its result directly
-- Re-runs whenever any subscribed collection emits a change (`create`, `update`, `delete`, or
-  `clear`) or any React dependency in `others` changes
+- Re-runs whenever any subscribed collection in `deps` emits a change (`create`, `update`, `delete`,
+  or `clear`) or any React value in `deps` changes
 
 ---
 
@@ -84,10 +81,7 @@ Query all documents matching a criteria and reactively update when the collectio
 
 ```typescript
 function ActiveUsers() {
-	const activeUsers = useLiveQuery(() => db.users.where({ status: 'active' }).toArray(), {
-		collections: [db.users],
-		others: [],
-	});
+	const activeUsers = useLiveQuery(() => db.users.where({ status: 'active' }).toArray(), [db.users]);
 
 	return (
 		<div>
@@ -102,9 +96,10 @@ function ActiveUsers() {
 
 ---
 
-### Multiple Collections
+### Multiple Collections & React Props
 
-Query across multiple collections and subscribe to all of them.
+Query across multiple collections and pass both collections and React dependencies in the same
+`deps` array.
 
 ```typescript
 function UserMessages({ userId }: { userId: string }) {
@@ -114,10 +109,7 @@ function UserMessages({ userId }: { userId: string }) {
 			const messages = db.messages.where('senderId').equals(userId).toArray();
 			return { user, messages };
 		},
-		{
-			collections: [db.users, db.messages], // Subscribe to both collections
-			others: [userId],
-		}
+		[db.users, db.messages, userId]
 	);
 
 	return (
