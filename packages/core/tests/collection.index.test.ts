@@ -1,5 +1,5 @@
-import { Ramify } from '../dist/index.js';
-import type { Schema, ExecutableStage } from '../dist/index.js';
+import { Ramify, defineCollection } from '../dist/index.js';
+import type { ExecutableStage } from '../dist/index.js';
 import { createUserStore, seedUsers } from './helpers';
 
 describe('Collection – Indexes', () => {
@@ -108,13 +108,11 @@ describe('Collection – Indexes', () => {
 		};
 
 		function createNestedStore() {
-			return new Ramify().createStore<{
-				items: Schema<WithNested, 'id'>;
-			}>({
-				items: {
+			return new Ramify().createStore({
+				items: defineCollection<WithNested>()({
 					primaryKey: 'id',
 					indexes: ['profile.city', 'profile.score'],
-				},
+				}),
 			});
 		}
 
@@ -149,10 +147,11 @@ describe('Collection – Indexes', () => {
 
 	describe('index maintenance on update and delete', () => {
 		test('updating an indexed field removes the old value from the index map', () => {
-			const db = new Ramify().createStore<{
-				users: Schema<{ id: number; name: string }, 'id'>;
-			}>({
-				users: { primaryKey: 'id', indexes: ['name'] },
+			const db = new Ramify().createStore({
+				users: defineCollection<{ id: number; name: string }>()({
+					primaryKey: 'id',
+					indexes: ['name'],
+				}),
 			});
 
 			db.users.add({ id: 1, name: 'Alice' });
@@ -168,10 +167,11 @@ describe('Collection – Indexes', () => {
 		});
 
 		test('deleting a document must not leave old pre-update index entries orphaned', () => {
-			const db = new Ramify().createStore<{
-				users: Schema<{ id: number; name: string }, 'id'>;
-			}>({
-				users: { primaryKey: 'id', indexes: ['name'] },
+			const db = new Ramify().createStore({
+				users: defineCollection<{ id: number; name: string }>()({
+					primaryKey: 'id',
+					indexes: ['name'],
+				}),
 			});
 
 			db.users.add({ id: 1, name: 'Alice' });
@@ -188,8 +188,8 @@ describe('Collection – Indexes', () => {
 
 		test('updating a nested indexed field cleans up old nested index values', () => {
 			type Item = { id: number; meta: { tag: string } };
-			const db = new Ramify().createStore<{ items: Schema<Item, 'id'> }>({
-				items: { primaryKey: 'id', indexes: ['meta.tag'] },
+			const db = new Ramify().createStore({
+				items: defineCollection<Item>()({ primaryKey: 'id', indexes: ['meta.tag'] }),
 			});
 
 			db.items.add({ id: 1, meta: { tag: 'old' } });
@@ -200,10 +200,11 @@ describe('Collection – Indexes', () => {
 		});
 
 		test('updating primary key correctly migrates all index entries to new key', () => {
-			const db = new Ramify().createStore<{
-				users: Schema<{ id: number; name: string }, 'id'>;
-			}>({
-				users: { primaryKey: 'id', indexes: ['name'] },
+			const db = new Ramify().createStore({
+				users: defineCollection<{ id: number; name: string }>()({
+					primaryKey: 'id',
+					indexes: ['name'],
+				}),
 			});
 
 			db.users.add({ id: 1, name: 'Alice' });
@@ -224,10 +225,11 @@ describe('Collection – Indexes', () => {
 
 	describe('Date indexing', () => {
 		test('indexed Date query with a new Date instance matches the document', () => {
-			const db = new Ramify().createStore<{
-				events: Schema<{ id: number; createdAt: Date }, 'id'>;
-			}>({
-				events: { primaryKey: 'id', indexes: ['createdAt'] },
+			const db = new Ramify().createStore({
+				events: defineCollection<{ id: number; createdAt: Date }>()({
+					primaryKey: 'id',
+					indexes: ['createdAt'],
+				}),
 			});
 
 			const d = new Date('2026-06-15T12:00:00Z');
@@ -238,10 +240,11 @@ describe('Collection – Indexes', () => {
 		});
 
 		test('updating an indexed Date removes old timestamp from index and adds new', () => {
-			const db = new Ramify().createStore<{
-				events: Schema<{ id: number; createdAt: Date }, 'id'>;
-			}>({
-				events: { primaryKey: 'id', indexes: ['createdAt'] },
+			const db = new Ramify().createStore({
+				events: defineCollection<{ id: number; createdAt: Date }>()({
+					primaryKey: 'id',
+					indexes: ['createdAt'],
+				}),
 			});
 
 			const d1 = new Date('2026-01-01T00:00:00Z');
@@ -260,10 +263,8 @@ describe('Collection – Indexes', () => {
 
 	describe('collections with no indexes', () => {
 		test('can still use put/get/delete without indexes', () => {
-			const db = new Ramify().createStore<{
-				simple: Schema<{ id: number; value: string }, 'id'>;
-			}>({
-				simple: { primaryKey: 'id' },
+			const db = new Ramify().createStore({
+				simple: defineCollection<{ id: number; value: string }>()({ primaryKey: 'id' }),
 			});
 
 			db.simple.put({ id: 1, value: 'hello' });

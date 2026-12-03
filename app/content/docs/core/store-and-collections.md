@@ -39,20 +39,18 @@ Each collection is dedicated to a specific entity type (e.g., `User`, `Message`)
 ## Examples
 
 ```typescript
-import { Ramify, type Schema } from '@ramifyjs/core';
+import { Ramify, defineCollection } from '@ramifyjs/core';
 
 // Initialize Ramify
 const ramify = new Ramify();
 
 // Create a store with collections and schema
-const db = ramify.createStore<{
-	users: Schema<User, 'id'>;
-}>({
-	users: {
+const db = ramify.createStore({
+	users: defineCollection<User>()({
 		primaryKey: 'id',
 		indexes: ['email', 'active', 'stats.level'],
 		multiEntry: ['roles'],
-	},
+	}),
 });
 
 // db.users is now your typed collection

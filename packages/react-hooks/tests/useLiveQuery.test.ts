@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { act, render, renderHook } from '@testing-library/react';
-import { Ramify, type Schema } from '../../core/dist/index.js';
+import { Ramify, defineCollection } from '../../core/dist/index.js';
 import { useLiveQuery } from '../src/useLiveQuery';
 
 type User = {
@@ -18,12 +18,9 @@ type Post = {
 };
 
 function createTestStore() {
-	return new Ramify().createStore<{
-		users: Schema<User, 'id'>;
-		posts: Schema<Post, 'id'>;
-	}>({
-		users: { primaryKey: 'id', indexes: ['name', 'age', 'active'] },
-		posts: { primaryKey: 'id', indexes: ['userId'] },
+	return new Ramify().createStore({
+		users: defineCollection<User>()({ primaryKey: 'id', indexes: ['name', 'age', 'active'] }),
+		posts: defineCollection<Post>()({ primaryKey: 'id', indexes: ['userId'] }),
 	});
 }
 

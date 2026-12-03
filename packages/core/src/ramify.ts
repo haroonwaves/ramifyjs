@@ -38,6 +38,10 @@ class RamifyStore<S extends { [K in keyof S]: Schema<any, any> }> {
 	}
 }
 
+export function defineCollection<T>() {
+	return <const PK extends keyof T>(schema: Schema<T, PK>): Schema<T, PK> => schema;
+}
+
 export class Ramify<T = any> {
 	#collections: { [K in keyof T]?: Collection<T[K], any> } = {};
 

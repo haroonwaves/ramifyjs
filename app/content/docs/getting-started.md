@@ -93,22 +93,19 @@ type Message = {
 Create a Ramify instance and define your collections with schemas:
 
 ```typescript
-import { Ramify, type Schema } from '@ramifyjs/core';
+import { Ramify, defineCollection } from '@ramifyjs/core';
 
-const db = new Ramify().createStore<{
-	users: Schema<User, 'id'>;
-	messages: Schema<Message, 'id'>;
-}>({
-	users: {
+const db = new Ramify().createStore({
+	users: defineCollection<User>()({
 		primaryKey: 'id',
 		indexes: ['email', 'name', 'status', 'stats.level'],
 		multiEntry: ['roles'],
-	},
-	messages: {
+	}),
+	messages: defineCollection<Message>()({
 		primaryKey: 'id',
 		indexes: ['senderId', 'channelId', 'metadata.priority'],
 		multiEntry: ['mentions', 'tags', 'metadata.readBy'],
-	},
+	}),
 });
 ```
 

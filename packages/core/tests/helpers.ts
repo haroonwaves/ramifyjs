@@ -1,5 +1,4 @@
-import { Ramify } from '../dist/index.js';
-import type { Schema } from '../dist/index.js';
+import { Ramify, defineCollection } from '../dist/index.js';
 
 /* ------------------------------------------------------------------ */
 /*  Shared types used across all test files                           */
@@ -41,44 +40,37 @@ export type Message = {
 /* ------------------------------------------------------------------ */
 
 export function createUserStore() {
-	return new Ramify().createStore<{
-		users: Schema<User, 'id'>;
-	}>({
-		users: {
+	return new Ramify().createStore({
+		users: defineCollection<User>()({
 			primaryKey: 'id',
 			indexes: ['name', 'age', 'active'],
 			multiEntry: ['roles'],
-		},
+		}),
 	});
 }
 
 export function createPostStore() {
-	return new Ramify().createStore<{
-		posts: Schema<Post, 'id'>;
-	}>({
-		posts: {
+	return new Ramify().createStore({
+		posts: defineCollection<Post>()({
 			primaryKey: 'id',
 			indexes: ['userId', 'createdAt'],
 			multiEntry: ['tags'],
-		},
+		}),
 	});
 }
 
 export function createMultiStore() {
-	return new Ramify().createStore<{
-		users: Schema<User, 'id'>;
-		posts: Schema<Post, 'id'>;
-	}>({
-		users: {
+	return new Ramify().createStore({
+		users: defineCollection<User>()({
 			primaryKey: 'id',
 			indexes: ['name', 'age', 'active'],
 			multiEntry: ['roles'],
-		},
-		posts: {
+		}),
+		posts: defineCollection<Post>()({
 			primaryKey: 'id',
 			indexes: ['userId', 'createdAt'],
 			multiEntry: ['tags'],
-		},
+		}),
 	});
 }
 

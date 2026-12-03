@@ -1,4 +1,4 @@
-import { Ramify, type Schema } from './packages/core/dist/index.js';
+import { Ramify, defineCollection } from './packages/core/dist/index.js';
 
 type User = {
 	id: string;
@@ -24,19 +24,16 @@ type Post = {
 
 const ramify = new Ramify();
 
-const db = ramify.createStore<{
-	users: Schema<User, 'id'>;
-	posts: Schema<Post, 'id'>;
-}>({
-	users: {
+const db = ramify.createStore({
+	users: defineCollection<User>()({
 		primaryKey: 'id',
 		indexes: ['email', 'age', 'child.age', 'status', 'roles'],
 		multiEntry: ['tags', 'roles'],
-	},
-	posts: {
+	}),
+	posts: defineCollection<Post>()({
 		primaryKey: 'id',
 		indexes: ['userId', 'createdAt'],
-	},
+	}),
 });
 
 db.users.subscribe((type, keys) => {

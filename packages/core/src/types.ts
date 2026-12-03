@@ -28,10 +28,13 @@ export type GetNestedType<T, Path extends string> =
 				: never
 		: never;
 
+declare const schemaBrand: unique symbol;
+
 export type Schema<T, PK extends keyof T = keyof T> = {
 	primaryKey: PK;
 	indexes?: Array<NestedKeyOf<T>>;
 	multiEntry?: Array<NestedKeyOf<T>>;
+	readonly [schemaBrand]?: T;
 };
 
 // Query-related types

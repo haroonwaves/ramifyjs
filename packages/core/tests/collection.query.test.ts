@@ -1,5 +1,5 @@
 import { createUserStore, seedUsers, type User } from './helpers';
-import { Ramify, type ExecutableStage, type Schema } from '../dist/index.js';
+import { Ramify, defineCollection, type ExecutableStage } from '../dist/index.js';
 
 describe('Collection – Query pipeline', () => {
 	let db: ReturnType<typeof createUserStore>;
@@ -66,10 +66,11 @@ describe('Collection – Query pipeline', () => {
 		});
 
 		test('matches falsy numeric 0 and empty string', () => {
-			const store = new Ramify().createStore<{
-				items: Schema<{ id: number; count: number; tag: string }, 'id'>;
-			}>({
-				items: { primaryKey: 'id', indexes: ['count', 'tag'] },
+			const store = new Ramify().createStore({
+				items: defineCollection<{ id: number; count: number; tag: string }>()({
+					primaryKey: 'id',
+					indexes: ['count', 'tag'],
+				}),
 			});
 
 			store.items.add({ id: 1, count: 0, tag: '' });
@@ -97,10 +98,11 @@ describe('Collection – Query pipeline', () => {
 		});
 
 		test('equals matches falsy values (false, 0, "")', () => {
-			const store = new Ramify().createStore<{
-				items: Schema<{ id: number; active: boolean; count: number; tag: string }, 'id'>;
-			}>({
-				items: { primaryKey: 'id', indexes: ['active', 'count', 'tag'] },
+			const store = new Ramify().createStore({
+				items: defineCollection<{ id: number; active: boolean; count: number; tag: string }>()({
+					primaryKey: 'id',
+					indexes: ['active', 'count', 'tag'],
+				}),
 			});
 
 			store.items.add({ id: 1, active: false, count: 0, tag: '' });
@@ -111,10 +113,11 @@ describe('Collection – Query pipeline', () => {
 		});
 
 		test('equals matches Date instances by timestamp equality', () => {
-			const store = new Ramify().createStore<{
-				events: Schema<{ id: number; createdAt: Date }, 'id'>;
-			}>({
-				events: { primaryKey: 'id', indexes: ['createdAt'] },
+			const store = new Ramify().createStore({
+				events: defineCollection<{ id: number; createdAt: Date }>()({
+					primaryKey: 'id',
+					indexes: ['createdAt'],
+				}),
 			});
 
 			store.events.add({ id: 1, createdAt: new Date('2026-06-15T12:00:00Z') });
@@ -220,10 +223,11 @@ describe('Collection – Query pipeline', () => {
 		});
 
 		test('sorts nested fields ascending and descending', () => {
-			const customStore = new Ramify().createStore<{
-				items: Schema<{ id: number; nested: { val: number } }, 'id'>;
-			}>({
-				items: { primaryKey: 'id', indexes: ['nested.val'] },
+			const customStore = new Ramify().createStore({
+				items: defineCollection<{ id: number; nested: { val: number } }>()({
+					primaryKey: 'id',
+					indexes: ['nested.val'],
+				}),
 			});
 			customStore.items.put({ id: 1, nested: { val: 50 } });
 			customStore.items.put({ id: 2, nested: { val: 10 } });
@@ -254,10 +258,12 @@ describe('Collection – Query pipeline', () => {
 		});
 
 		test('maintains sorted B+Tree index across add, update, primary key change, delete, and clear', () => {
-			const store = new Ramify().createStore<{
-				items: Schema<{ id: number; score: number; tags: string[] }, 'id'>;
-			}>({
-				items: { primaryKey: 'id', indexes: ['score'], multiEntry: ['tags'] },
+			const store = new Ramify().createStore({
+				items: defineCollection<{ id: number; score: number; tags: string[] }>()({
+					primaryKey: 'id',
+					indexes: ['score'],
+					multiEntry: ['tags'],
+				}),
 			});
 
 			store.items.bulkAdd([
@@ -449,8 +455,11 @@ describe('Collection – Query pipeline', () => {
 
 		test('where().sortBy() matches B+Tree order for null, undefined, and Date', () => {
 			type Row = { id: number; group: string; rank: number | null | undefined; createdAt: Date };
-			const store = new Ramify().createStore<{ rows: Schema<Row, 'id'> }>({
-				rows: { primaryKey: 'id', indexes: ['group', 'rank', 'createdAt'] },
+			const store = new Ramify().createStore({
+				rows: defineCollection<Row>()({
+					primaryKey: 'id',
+					indexes: ['group', 'rank', 'createdAt'],
+				}),
 			});
 			store.rows.bulkAdd([
 				{ id: 1, group: 'a', rank: undefined, createdAt: new Date(3000) },
@@ -544,12 +553,12 @@ describe('Collection – Query pipeline', () => {
 				};
 			};
 
-			const store = new Ramify().createStore<{ docs: Schema<ProfileDoc, 'id'> }>({
-				docs: {
+			const store = new Ramify().createStore({
+				docs: defineCollection<ProfileDoc>()({
 					primaryKey: 'id',
 					indexes: ['profile.bio', 'profile.meta.score'],
 					multiEntry: ['profile.tags'],
-				},
+				}),
 			});
 
 			store.docs.bulkAdd([
@@ -634,8 +643,12 @@ describe('Collection – Query pipeline', () => {
 
 		test('startsWith and string comparisons work in ascending and descending order', () => {
 			type Named = { id: number; name: string; tags: string[] };
-			const store = new Ramify().createStore<{ items: Schema<Named, 'id'> }>({
-				items: { primaryKey: 'id', indexes: ['name'], multiEntry: ['tags'] },
+			const store = new Ramify().createStore({
+				items: defineCollection<Named>()({
+					primaryKey: 'id',
+					indexes: ['name'],
+					multiEntry: ['tags'],
+				}),
 			});
 			store.items.bulkAdd([
 				{ id: 1, name: 'Alice', tags: ['alpha', 'app'] },
@@ -675,8 +688,11 @@ describe('Collection – Query pipeline', () => {
 
 		test('works on Date indexes and skips null / undefined / NaN values', () => {
 			type Event = { id: number; at: Date; rank?: number | null };
-			const store = new Ramify().createStore<{ events: Schema<Event, 'id'> }>({
-				events: { primaryKey: 'id', indexes: ['at', 'rank'] },
+			const store = new Ramify().createStore({
+				events: defineCollection<Event>()({
+					primaryKey: 'id',
+					indexes: ['at', 'rank'],
+				}),
 			});
 			store.events.bulkAdd([
 				{ id: 1, at: new Date('2026-01-01T00:00:00Z'), rank: 10 },

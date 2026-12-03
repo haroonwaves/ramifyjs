@@ -18,12 +18,14 @@ Indexes are declared in the `createStore` configuration.
 > support dynamic index creation (e.g., via `createIndex`) after the store has been initialized.
 
 ```typescript
-const db = ramify.createStore<{ users: Schema<User, 'id'> }>({
-	users: {
+import { Ramify, defineCollection } from '@ramifyjs/core';
+
+const db = Ramify.createStore({
+	users: defineCollection<User>()({
 		primaryKey: 'id',
 		indexes: ['email', 'active', 'stats.level'], // Single field indexes
 		multiEntry: ['roles'], // Multi-entry indexes (arrays)
-	},
+	}),
 });
 ```
 

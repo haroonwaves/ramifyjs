@@ -30,6 +30,32 @@ const ramify = new Ramify();
 
 ---
 
+### `defineCollection<T>()(schema)`
+
+Helper for defining collections without duplicating the document/primary-key generic map on
+`createStore()`.
+
+**Example:**
+
+```typescript
+import { Ramify, defineCollection } from '@ramifyjs/core';
+
+const db = Ramify.createStore({
+	users: defineCollection<User>()({
+		primaryKey: 'id',
+		indexes: ['email', 'status', 'stats.level'],
+		multiEntry: ['roles'],
+	}),
+	messages: defineCollection<Message>()({
+		primaryKey: 'id',
+		indexes: ['senderId', 'channelId', 'metadata.priority'],
+		multiEntry: ['mentions', 'tags', 'metadata.readBy'],
+	}),
+});
+```
+
+---
+
 ### `createStore<S>(storeDefinition)` / `Ramify.createStore<S>(storeDefinition)`
 
 Defines the database schema and creates collections. Can be called as an instance method on
