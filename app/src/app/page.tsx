@@ -1,6 +1,15 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Code2, Sparkles, ArrowRight, Terminal, Timer, Activity, Search } from 'lucide-react';
+import {
+	Code2,
+	Sparkles,
+	ArrowRight,
+	ExternalLink,
+	Terminal,
+	Timer,
+	Activity,
+	Search,
+} from 'lucide-react';
 import { ChipBackground } from '@/components/chip-background';
 import { CodeExample } from '@/components/code-example';
 import { InstallCommand } from '@/components/install-command';
@@ -73,8 +82,17 @@ export default function Home() {
 							manual array filters or async IndexedDB overhead.
 						</p>
 
-						<div className="flex justify-center">
+						<div className="flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
 							<InstallCommand />
+							<a
+								href="https://stackblitz.com/edit/ramify-js-demo"
+								target="_blank"
+								rel="noopener noreferrer"
+								className="inline-flex items-center gap-2 rounded-lg border border-border/70 bg-background/70 px-3.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground sm:text-sm"
+							>
+								<span>Live Demo</span>
+								<ExternalLink className="h-3.5 w-3.5" />
+							</a>
 						</div>
 
 						{/* Stats */}
