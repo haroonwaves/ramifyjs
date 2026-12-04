@@ -147,7 +147,7 @@ const unsubscribe = db.users.subscribe((operation, keys) => {
 	console.log(operation, keys);
 });
 
-db.users.unsubscribe(unsubscribe);
+unsubscribe();
 
 db.users.where('email').equals('alice@example.com');
 db.users.where({ status: 'active', roles: ['admin'] });

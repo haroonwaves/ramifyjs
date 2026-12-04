@@ -25,9 +25,9 @@ db.users.where('email').equals('alice@example.com');
 
 **Parameters:**
 
-- **`field`**: `K extends keyof T` - The field name to query
+- **`field`**: `keyof T | NestedKeyOf<T>` - The field name or dot-notation path to query
 
-**Returns:** `WhereStage<T, K>` - A query stage with filtering operators
+**Returns:** `WhereStage<T, K> | WhereStageNested<T, K>` - A query stage with filtering operators
 
 ---
 
@@ -271,7 +271,7 @@ Apply an arbitrary JavaScript filter. This runs **after** index queries.
 ```typescript
 db.users
 	.where({ status: 'active' })
-	.filter((u) => u.name.startsWith('A'))
+	.filter((u) => u.email.endsWith('@company.com') && u.roles.length > 1)
 	.toArray();
 ```
 

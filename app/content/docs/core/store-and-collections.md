@@ -7,7 +7,7 @@ description:
 
 # Store & Collections
 
-The **Store** and **Collections** are the fundamental building blocks of Ramify DB.
+The **Store** and **Collections** are the fundamental building blocks of Ramify JS.
 
 The **Store** acts as your central database instance. It is a singleton that holds the
 configuration, schema definitions, and acts as a factory for your collections.

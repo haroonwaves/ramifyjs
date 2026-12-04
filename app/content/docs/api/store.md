@@ -19,7 +19,7 @@ Creates a new Ramify instance.
 **Example:**
 
 ```typescript
-import { Ramify, type Schema } from '@ramifyjs/core';
+import { Ramify } from '@ramifyjs/core';
 
 const ramify = new Ramify();
 ```
@@ -40,7 +40,7 @@ Helper for defining collections without duplicating the document/primary-key gen
 ```typescript
 import { Ramify, defineCollection } from '@ramifyjs/core';
 
-const db = Ramify.createStore({
+const db = new Ramify().createStore({
 	users: defineCollection<User>()({
 		primaryKey: 'id',
 		indexes: ['email', 'status', 'stats.level'],
@@ -56,11 +56,10 @@ const db = Ramify.createStore({
 
 ---
 
-### `createStore<S>(storeDefinition)` / `Ramify.createStore<S>(storeDefinition)`
+### `createStore<S>(storeDefinition)`
 
-Defines the database schema and creates collections. Can be called as an instance method on
-`new Ramify()` or statically via `Ramify.createStore()`. This method infers document types and
-primary keys from the schema definition.
+Defines the database schema and creates collections on a `new Ramify()` instance. This method infers
+document types and primary keys from the schema definition.
 
 **Example:**
 

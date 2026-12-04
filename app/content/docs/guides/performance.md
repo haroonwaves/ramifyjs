@@ -7,7 +7,7 @@ description:
 
 # Performance
 
-Ramify DB is designed for speed, operating entirely in-memory. However, as datasets grow, following
+Ramify JS is designed for speed, operating entirely in-memory. However, as datasets grow, following
 performance best practices ensures your application remains buttery smooth.
 
 ## Performance Strategies

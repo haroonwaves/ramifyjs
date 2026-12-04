@@ -221,7 +221,7 @@ const users = db.users.bulkGet(['1', '2', '3']);
 
 ### `bulkUpdate(keys, changes)`
 
-Updates multiple documents with their respective changes.
+Applies the same partial `changes` object to all matching documents in `keys`.
 
 **Example:**
 
@@ -350,9 +350,9 @@ db.users.where('age').equals(18);
 
 **Parameters:**
 
-- **`field`**: `K extends keyof T` - The field name to query
+- **`field`**: `keyof T | NestedKeyOf<T>` - The field name or dot-notation path to query
 
-**Returns:** `WhereStage<T, K>` - A query stage with filtering operators
+**Returns:** `WhereStage<T, K> | WhereStageNested<T, K>` - A query stage with filtering operators
 
 ---
 
@@ -366,8 +366,9 @@ Starts a query execution chain with object criteria for equality matching.
 // Object criteria
 db.users.where({ age: 18, role: 'admin' });
 
-// Array values act as IN operator
-db.users.where({ status: ['active', 'pending'] });
+// Array values match array fields (use .anyOf([...]) for scalar IN queries)
+db.users.where({ roles: ['admin'] });
+db.users.where('status').anyOf(['active', 'pending']);
 ```
 
 **Parameters:**
@@ -380,13 +381,14 @@ db.users.where({ status: ['active', 'pending'] });
 
 ### `filter(callback)`
 
-Filters documents using a JavaScript callback function. This loops through all documents and is
-slower than indexed queries.
+Filters documents using a JavaScript callback function for custom logic that cannot be expressed via
+`where()`. This loops through all documents and is slower than indexed queries (prefer `where()` for
+range and prefix lookups like `between()` or `startsWith()`).
 
 **Example:**
 
 ```typescript
-db.users.filter((u) => u.name.startsWith('A'));
+db.users.filter((u) => u.email.endsWith('@company.com') && u.roles.length > 1).toArray();
 ```
 
 **Parameters:**
@@ -493,30 +495,6 @@ type CollectionOperation = 'create' | 'update' | 'delete' | 'clear';
 
 ---
 
-### `unsubscribe(callback)`
-
-Unsubscribes a callback from collection changes.
-
-**Example:**
-
-```typescript
-const callback = (operation, keys) => {
-	console.log('Changed:', operation, keys);
-};
-
-db.users.subscribe(callback);
-// Later
-db.users.unsubscribe(callback);
-```
-
-**Parameters:**
-
-- **`cb`**: `Observer<T[Pk] | undefined>` - The callback to unsubscribe
-
-**Returns:** `void`
-
----
-
 ## Properties
 
 ### `collectionName`
@@ -537,7 +515,7 @@ The primary key field name.
 
 ### `indexes`
 
-**Type:** `Array<NestedKeyOf<T>>`
+**Type:** `string[]`
 
 Array of indexed field names (excluding multi-entry indexes).
 
@@ -548,14 +526,5 @@ Array of indexed field names (excluding multi-entry indexes).
 **Type:** `string[]`
 
 Array of multi-entry indexed field names.
-
----
-
-### `_indexes`
-
-**Type:** `{ primary: Pk; indexes: string[]; multiEntryIndexes: string[] }`
-
-Returns a summary object containing the collection's primary key, secondary indexes, and multi-entry
-indexes.
 
 ---

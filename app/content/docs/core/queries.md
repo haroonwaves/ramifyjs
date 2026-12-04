@@ -8,7 +8,7 @@ description:
 # Queries
 
 Queries allow you to retrieve subsets of data from your collections based on specific criteria.
-Ramify DB uses a **fluent interface** (method chaining) to build queries, making them intuitive to
+Ramify JS uses a **fluent interface** (method chaining) to build queries, making them intuitive to
 read and write.
 
 Unlike simple array filters, Ramify queries leverage **indexes** to maintain high performance even
