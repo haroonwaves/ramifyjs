@@ -51,7 +51,16 @@ const CODE_LINES: ReadonlyArray<ReadonlyArray<Token>> = [
 	[['};']],
 	[],
 	[['// Create a store', 'comment']],
-	[['const', 'kw'], [' db = '], ['Ramify', 'type'], ['.'], ['createStore', 'fn'], ['({']],
+	[
+		['const', 'kw'],
+		[' db = '],
+		['new', 'kw'],
+		[' '],
+		['Ramify', 'type'],
+		['().'],
+		['createStore', 'fn'],
+		['({'],
+	],
 	[
 		['  '],
 		['users', 'prop'],

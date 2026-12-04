@@ -12,7 +12,7 @@ managing collections, definitions, and schemas.
 
 ## Core Methods
 
-### `new Ramify<T>()`
+### `new Ramify()`
 
 Creates a new Ramify instance.
 
@@ -26,14 +26,39 @@ const ramify = new Ramify();
 
 **Parameters:** None
 
-**Returns:** A new `Ramify<T>` instance
+**Returns:** A new `Ramify` instance
 
 ---
 
 ### `defineCollection<T>()(schema)`
 
-Helper for defining collections without duplicating the document/primary-key generic map on
-`createStore()`.
+Helper for defining a typed collection schema used by `createStore()`.
+
+**Example:**
+
+```typescript
+import { defineCollection } from '@ramifyjs/core';
+
+const usersSchema = defineCollection<User>()({
+	primaryKey: 'id',
+	indexes: ['email', 'status', 'stats.level'],
+	multiEntry: ['roles'],
+});
+```
+
+**Parameters:**
+
+- **`schema`**: `Schema<T, PK>` - Collection schema configuration (`primaryKey`, optional `indexes`,
+  and optional `multiEntry`)
+
+**Returns:** `Schema<T, PK>` - A strongly typed collection schema for `createStore()`
+
+---
+
+### `createStore<S>(storeDefinition)`
+
+Defines the database schema and creates collections on a `new Ramify()` instance. Use
+`defineCollection<T>()` to infer document types and primary keys cleanly for each collection.
 
 **Example:**
 
@@ -52,33 +77,6 @@ const db = new Ramify().createStore({
 		multiEntry: ['mentions', 'tags', 'metadata.readBy'],
 	}),
 });
-```
-
----
-
-### `createStore<S>(storeDefinition)`
-
-Defines the database schema and creates collections on a `new Ramify()` instance. This method infers
-document types and primary keys from the schema definition.
-
-**Example:**
-
-```typescript
-const db = ramify.createStore<{
-	users: Schema<User, 'id'>;
-	messages: Schema<Message, 'id'>;
-}>({
-	users: {
-		primaryKey: 'id',
-		indexes: ['email', 'status', 'stats.level'],
-		multiEntry: ['roles'],
-	},
-	messages: {
-		primaryKey: 'id',
-		indexes: ['senderId', 'channelId', 'metadata.priority'],
-		multiEntry: ['mentions', 'tags', 'metadata.readBy'],
-	},
-});
 
 // db.users is now typed as Collection<User, 'id'>
 // db.messages is now typed as Collection<Message, 'id'>
@@ -87,21 +85,24 @@ const db = ramify.createStore<{
 **Parameters:**
 
 - **`storeDefinition`**: `S` - An object mapping collection names to their schema definition
-  - **`primaryKey`**: `Pk extends keyof T` - The field used as the unique identifier (required)
+  - **`primaryKey`**: `PK extends keyof T` - The field used as the unique identifier (required)
   - **`indexes`**: `Array<NestedKeyOf<T>>` - Array of fields to be indexed for fast lookups.
   - **`multiEntry`**: `Array<NestedKeyOf<T>>` - Array of array-fields where each element should be
     indexed individually.
 
 **Returns:** A typed `Store<S>` object where:
 
-- Each collection is accessible as a property with type `Collection<T, Pk>`
+- Each collection is accessible as a property with type `Collection<T, PK>`
 - Provides a `delete()` method to clear collections and detach active observers
 
 ---
 
-### `delete()`
+## Store Methods
 
-Clears all collection data and detaches all active observers in the store.
+### `db.delete()`
+
+Clears all collection data and detaches all active observers on the `Store` returned by
+`createStore()`.
 
 **Example:**
 
@@ -130,7 +131,7 @@ type Schema<T, PK extends keyof T = keyof T> = {
 **Type Parameters:**
 
 - **`T`**: The document type for the collection
-- **`Pk`**: The primary key field name, must be a key of `T`
+- **`PK`**: The primary key field name, must be a key of `T`
 
 > [!IMPORTANT]
 >
