@@ -1,54 +1,70 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { ThemeToggle } from '@/components/theme-toggle';
 import Link from 'next/link';
-import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { useTheme } from 'next-themes';
 import { cn } from '@/lib/utils';
-import * as React from 'react';
 
 export default function Header() {
-	const { theme, resolvedTheme } = useTheme();
-	const [mounted, setMounted] = React.useState(false);
-
-	React.useEffect(() => {
-		setMounted(true);
-	}, []);
-
-	const currentTheme = theme === 'system' ? resolvedTheme : theme;
 	const pathname = usePathname();
 	const isDocs = pathname.startsWith('/docs');
+	const [scrolled, setScrolled] = useState(false);
+
+	useEffect(() => {
+		const onScroll = () => setScrolled(window.scrollY > 8);
+		onScroll();
+		window.addEventListener('scroll', onScroll, { passive: true });
+		return () => window.removeEventListener('scroll', onScroll);
+	}, [pathname]);
+
+	const showBackdrop = isDocs || scrolled;
 
 	return (
-		<header className="sticky top-0 z-50 border-b border-border/40 bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
-			<div className="flex h-16 items-center justify-between px-6">
+		<header
+			className={cn(
+				'sticky top-0 z-50 border-b transition-[background-color,border-color,backdrop-filter] duration-200',
+				showBackdrop
+					? 'border-border/40 bg-background/95 backdrop-blur-md supports-backdrop-filter:bg-background/80'
+					: 'border-transparent bg-transparent'
+			)}
+		>
+			<div className={cn('flex h-16 items-center justify-between', !isDocs && 'mx-auto max-w-7xl')}>
 				<Link
 					href="/"
 					className={cn(
-						'flex items-center transition-opacity hover:opacity-80',
-						isDocs && 'pl-8 lg:pl-0'
+						'flex items-center gap-2 text-foreground transition-opacity hover:opacity-80',
+						isDocs && 'pl-11 lg:pl-0'
 					)}
+					aria-label="Ramify JS Home"
 				>
-					{mounted ? (
-						<Image
-							src={currentTheme === 'dark' ? '/logo-dark.svg' : '/logo.svg'}
-							alt="Ramify"
-							width={120}
-							height={32}
-						/>
-					) : (
-						<div className="w-[120px] h-8" /> // Spacer to prevent layout shift
-					)}
+					<svg
+						width="18"
+						height="22"
+						viewBox="0 0 18 22"
+						fill="none"
+						aria-hidden="true"
+						className="shrink-0"
+					>
+						<rect x="1" y="4" width="3.2" height="14" rx="1.6" fill="currentColor" />
+						<rect x="7.4" y="1" width="3.2" height="20" rx="1.6" fill="currentColor" />
+						<rect x="13.8" y="6" width="3.2" height="10" rx="1.6" fill="currentColor" />
+					</svg>
+					<span className="text-lg font-bold tracking-tight">RAMIFY</span>
 				</Link>
 
-				<nav className="flex items-center gap-4">
+				<nav className="flex items-center gap-2 sm:gap-3">
 					<Link
 						href="/docs/getting-started"
-						className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+						className={cn(
+							'px-2 py-1 text-sm font-medium transition-colors hover:text-foreground',
+							isDocs ? 'text-foreground' : 'text-muted-foreground'
+						)}
 					>
 						Docs
 					</Link>
+					<ThemeToggle />
 					<Button variant="ghost" size="icon" asChild>
 						<a
 							href="https://github.com/haroonwaves/ramifyjs"

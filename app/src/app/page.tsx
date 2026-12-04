@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Code2, Sparkles, ArrowRight, Terminal, Timer, Activity, Search } from 'lucide-react';
+import { ChipBackground } from '@/components/chip-background';
 import { CodeExample } from '@/components/code-example';
 import { InstallCommand } from '@/components/install-command';
 
@@ -39,10 +40,8 @@ export default function Home() {
 				type="application/ld+json"
 				dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
 			/>
-			{/* Animated Background Grid */}
-			<div className="pointer-events-none fixed inset-0 z-0">
-				<div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-size-[24px_24px] mask-[radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_110%)]" />
-			</div>
+			{/* Chip Branching Background */}
+			<ChipBackground />
 
 			{/* Subtle Monochrome Top Spotlight */}
 			<div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
@@ -149,12 +148,15 @@ export default function Home() {
 							].map((feature, index) => (
 								<div
 									key={index}
-									className="group relative overflow-hidden rounded-2xl border border-border/60 bg-background/50 p-8 backdrop-blur-sm transition-all hover:border-foreground/20 hover:bg-background/80 hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] dark:hover:shadow-[0_8px_30px_rgba(255,255,255,0.06)]"
+									className="group relative overflow-hidden rounded-2xl border border-border/60 bg-background/50 p-8 transition-[border-color,background-color,box-shadow] duration-200 hover:border-foreground/20 hover:bg-background/80 hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] dark:hover:shadow-[0_8px_30px_rgba(255,255,255,0.06)]"
 								>
-									<div className="absolute right-0 top-0 h-32 w-32 translate-x-8 -translate-y-8 rounded-full bg-foreground/5 blur-2xl transition-all group-hover:bg-foreground/10" />
+									<div
+										aria-hidden="true"
+										className="pointer-events-none absolute right-0 top-0 h-32 w-32 translate-x-8 -translate-y-8 rounded-full bg-foreground/5 blur-2xl transition-colors duration-200 group-hover:bg-foreground/10"
+									/>
 									<div className="relative">
-										<div className="mb-5 flex h-14 w-14 items-center justify-center rounded-xl border border-border/60 bg-background shadow-sm transition-all group-hover:scale-110 group-hover:border-foreground/30 group-hover:shadow-md">
-											<feature.icon className="h-6 w-6 transition-transform group-hover:rotate-6" />
+										<div className="mb-5 flex h-14 w-14 items-center justify-center rounded-xl border border-border/60 bg-background shadow-sm transition-[transform,border-color,box-shadow] duration-200 group-hover:scale-110 group-hover:border-foreground/30 group-hover:shadow-md">
+											<feature.icon className="h-6 w-6 transition-transform duration-200 group-hover:rotate-6" />
 										</div>
 										<h3 className="mb-3 text-xl font-semibold">{feature.title}</h3>
 										<p className="leading-relaxed text-muted-foreground">{feature.description}</p>
@@ -178,8 +180,11 @@ export default function Home() {
 						</div>
 
 						<div className="grid gap-6 md:grid-cols-3">
-							<div className="group relative overflow-hidden rounded-2xl border border-blue-500/20 bg-linear-to-br from-blue-500/5 to-background/50 p-8 backdrop-blur-sm transition-all hover:border-blue-500/30 hover:shadow-[0_8px_30px_rgba(59,130,246,0.1)]">
-								<div className="absolute right-0 top-0 h-24 w-24 translate-x-6 -translate-y-6 rounded-full bg-blue-500/10 blur-2xl transition-all group-hover:bg-blue-500/20" />
+							<div className="group relative overflow-hidden rounded-2xl border border-blue-500/20 bg-linear-to-br from-blue-500/5 to-background/50 p-8 transition-[border-color,box-shadow] duration-200 hover:border-blue-500/30 hover:shadow-[0_8px_30px_rgba(59,130,246,0.1)]">
+								<div
+									aria-hidden="true"
+									className="pointer-events-none absolute right-0 top-0 h-24 w-24 translate-x-6 -translate-y-6 rounded-full bg-blue-500/10 blur-2xl transition-colors duration-200 group-hover:bg-blue-500/20"
+								/>
 								<div className="relative">
 									<div className="mb-4 inline-flex items-center justify-center rounded-lg bg-blue-500/10 px-3 py-1 text-sm font-semibold text-blue-600 dark:text-blue-400">
 										Browser
@@ -192,8 +197,11 @@ export default function Home() {
 								</div>
 							</div>
 
-							<div className="group relative overflow-hidden rounded-2xl border border-purple-500/20 bg-linear-to-br from-purple-500/5 to-background/50 p-8 backdrop-blur-sm transition-all hover:border-purple-500/30 hover:shadow-[0_8px_30px_rgba(168,85,247,0.1)]">
-								<div className="absolute right-0 top-0 h-24 w-24 translate-x-6 -translate-y-6 rounded-full bg-purple-500/10 blur-2xl transition-all group-hover:bg-purple-500/20" />
+							<div className="group relative overflow-hidden rounded-2xl border border-purple-500/20 bg-linear-to-br from-purple-500/5 to-background/50 p-8 transition-[border-color,box-shadow] duration-200 hover:border-purple-500/30 hover:shadow-[0_8px_30px_rgba(168,85,247,0.1)]">
+								<div
+									aria-hidden="true"
+									className="pointer-events-none absolute right-0 top-0 h-24 w-24 translate-x-6 -translate-y-6 rounded-full bg-purple-500/10 blur-2xl transition-colors duration-200 group-hover:bg-purple-500/20"
+								/>
 								<div className="relative">
 									<div className="mb-4 inline-flex items-center justify-center rounded-lg bg-purple-500/10 px-3 py-1 text-sm font-semibold text-purple-600 dark:text-purple-400">
 										Edge
@@ -206,8 +214,11 @@ export default function Home() {
 								</div>
 							</div>
 
-							<div className="group relative overflow-hidden rounded-2xl border border-orange-500/20 bg-linear-to-br from-orange-500/5 to-background/50 p-8 backdrop-blur-sm transition-all hover:border-orange-500/30 hover:shadow-[0_8px_30px_rgba(249,115,22,0.1)]">
-								<div className="absolute right-0 top-0 h-24 w-24 translate-x-6 -translate-y-6 rounded-full bg-orange-500/10 blur-2xl transition-all group-hover:bg-orange-500/20" />
+							<div className="group relative overflow-hidden rounded-2xl border border-orange-500/20 bg-linear-to-br from-orange-500/5 to-background/50 p-8 transition-[border-color,box-shadow] duration-200 hover:border-orange-500/30 hover:shadow-[0_8px_30px_rgba(249,115,22,0.1)]">
+								<div
+									aria-hidden="true"
+									className="pointer-events-none absolute right-0 top-0 h-24 w-24 translate-x-6 -translate-y-6 rounded-full bg-orange-500/10 blur-2xl transition-colors duration-200 group-hover:bg-orange-500/20"
+								/>
 								<div className="relative">
 									<div className="mb-4 inline-flex items-center justify-center rounded-lg bg-orange-500/10 px-3 py-1 text-sm font-semibold text-orange-600 dark:text-orange-400">
 										Node.js
@@ -235,7 +246,7 @@ export default function Home() {
 							</p>
 						</div>
 
-						<div className="overflow-hidden rounded-2xl border border-border/60 bg-background/50 backdrop-blur-sm">
+						<div className="overflow-hidden rounded-2xl border border-border/60 bg-background/85">
 							<div className="overflow-x-auto">
 								<table className="w-full">
 									<thead>
@@ -315,7 +326,7 @@ export default function Home() {
 				{/* CTA Section */}
 				<section className="px-6 pt-16 pb-24 lg:px-8">
 					<div className="mx-auto max-w-5xl">
-						<div className="relative overflow-hidden rounded-2xl border border-border/70 bg-card/50 p-10 text-center backdrop-blur-sm sm:p-14">
+						<div className="relative overflow-hidden rounded-2xl border border-border/70 bg-card/85 p-10 text-center sm:p-14">
 							<div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_65%_50%_at_50%_0%,rgba(0,0,0,0.03),transparent)] dark:bg-[radial-gradient(ellipse_65%_50%_at_50%_0%,rgba(255,255,255,0.07),transparent)]" />
 							<div className="relative mx-auto max-w-2xl">
 								<h2 className="mb-4 text-3xl font-bold tracking-tight sm:text-4xl">

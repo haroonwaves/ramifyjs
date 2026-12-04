@@ -16,7 +16,7 @@ export function MobileNav() {
 			{/* Mobile Menu Button */}
 			<button
 				onClick={() => setIsOpen(!isOpen)}
-				className="fixed top-2 left-2 z-50 flex h-12 w-12 items-center justify-center hover:bg-foreground/5 lg:hidden!"
+				className="fixed top-3 left-3 z-50 flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground lg:hidden!"
 				aria-label="Toggle menu"
 			>
 				{isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}

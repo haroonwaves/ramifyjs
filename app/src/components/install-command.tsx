@@ -34,12 +34,16 @@ export function InstallCommand() {
 			type="button"
 			onClick={() => void handleCopy()}
 			aria-label="Copy install command"
-			className="group inline-flex cursor-pointer items-center gap-3 rounded-xl border border-border/70 bg-muted/40 px-5 py-3 font-mono text-sm text-foreground/90 transition-colors hover:border-foreground/30 hover:bg-muted/70 sm:text-base"
+			className="group inline-flex cursor-pointer items-center gap-2.5 rounded-lg border border-border/70 bg-muted/40 px-3.5 py-2 font-mono text-xs text-foreground/90 transition-colors hover:border-foreground/30 hover:bg-muted/70 sm:text-sm"
 		>
 			<span className="text-muted-foreground select-none">$</span>
 			<span>{COMMAND}</span>
 			<span className="text-muted-foreground transition-colors group-hover:text-foreground">
-				{copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
+				{copied ? (
+					<Check className="h-3.5 w-3.5 text-emerald-500" />
+				) : (
+					<Copy className="h-3.5 w-3.5" />
+				)}
 			</span>
 		</button>
 	);
