@@ -7,10 +7,10 @@ description:
 
 # Search Strategies
 
-Ramify JS is primarily an in-memory document store with exact-match indexing. It does **not** have a
-built-in full-text search engine (like ElasticSearch or multiple-token indexing). However, because
-it runs in-memory, you can implement efficient search strategies using standard JavaScript or
-lightweight helper libraries.
+Ramify JS is primarily an in-memory document store with exact-match and prefix indexing. It does
+**not** have a built-in full-text search engine (like ElasticSearch or multiple-token indexing).
+However, because it runs in-memory, you can implement efficient search strategies using standard
+JavaScript or lightweight helper libraries.
 
 ## Strategy 1: Simple Filter (Small Datasets)
 
@@ -63,7 +63,7 @@ interface Product {
 ```typescript
 import { Ramify, defineCollection } from '@ramifyjs/core';
 
-const db = Ramify.createStore({
+const db = new Ramify().createStore({
 	products: defineCollection<Product>()({
 		primaryKey: 'id',
 		multiEntry: ['_searchTerms'],
@@ -98,8 +98,17 @@ const phonesOrTablets = db.products.where('_searchTerms').anyOf(['phone', 'table
 const smartPhones = db.products.where('_searchTerms').allOf(['phone', 'smart']).toArray();
 ```
 
+## Prefix Search (Indexed)
+
+If a field is indexed, `startsWith()` uses the B+Tree index for fast prefix lookups:
+
+```typescript
+const aliceUsers = db.users.where('name').startsWith('Al').toArray();
+```
+
 ## Summary
 
 - **Exact Match**: Use Ramify `indexes`.
+- **Prefix Match**: Use `where('field').startsWith('prefix')` on an indexed field.
 - **Keyword Match**: Use `multiEntry` indexes.
 - **Substring Match**: Use `.filter()` (fast enough for small/medium data).

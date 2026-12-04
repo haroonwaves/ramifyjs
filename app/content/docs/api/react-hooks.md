@@ -32,7 +32,7 @@ function MyComponent() {
 		[db.users]
 	);
 
-	return <div>{data?.length}</div>;
+	return <div>{data.length}</div>;
 }
 ```
 
@@ -85,8 +85,8 @@ function ActiveUsers() {
 
 	return (
 		<div>
-			<h2>Active Users: {activeUsers?.length ?? 0}</h2>
-			{activeUsers?.map((user) => (
+			<h2>Active Users: {activeUsers.length}</h2>
+			{activeUsers.map((user) => (
 				<div key={user.id}>{user.name}</div>
 			))}
 		</div>
@@ -114,9 +114,9 @@ function UserMessages({ userId }: { userId: string }) {
 
 	return (
 		<div>
-			<h1>{data?.user?.name}</h1>
-			<h2>Messages: {data?.messages?.length ?? 0}</h2>
-			{data?.messages?.map((message) => (
+			<h1>{data.user?.name}</h1>
+			<h2>Messages: {data.messages.length}</h2>
+			{data.messages.map((message) => (
 				<div key={message.id}>{message.content}</div>
 			))}
 		</div>

@@ -304,10 +304,6 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 		return this.observer.subscribe(cb);
 	}
 
-	unsubscribe(cb: Observer<T[Pk] | undefined>) {
-		return this.observer.unsubscribe(cb);
-	}
-
 	/**
 	 * Internal helpers consumed by Query via `CollectionInternal`.
 	 * Marked `protected` so they stay hidden from public Collection autocomplete without triggering unused-private hints.
@@ -418,13 +414,5 @@ export class Collection<T = any, Pk extends keyof T = keyof T> {
 				this.sortedIndexKeys[index]?.remove(normField);
 			}
 		}
-	}
-
-	get _indexes() {
-		return {
-			primary: this.primaryKey,
-			indexes: this.indexes,
-			multiEntryIndexes: this.multiEntryIndexes,
-		};
 	}
 }

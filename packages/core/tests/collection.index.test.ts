@@ -15,11 +15,10 @@ describe('Collection – Indexes', () => {
 			seedUsers(db);
 		});
 
-		test('_indexes exposes schema info', () => {
-			const info = db.users._indexes;
-			expect(info.primary).toBe('id');
-			expect(info.indexes).toEqual(['name', 'age', 'active']);
-			expect(info.multiEntryIndexes).toEqual(['roles']);
+		test('collection exposes primaryKey, indexes, and multiEntryIndexes', () => {
+			expect(db.users.primaryKey).toBe('id');
+			expect(db.users.indexes).toEqual(['name', 'age', 'active']);
+			expect(db.users.multiEntryIndexes).toEqual(['roles']);
 		});
 
 		test('querying by an index returns the correct documents', () => {

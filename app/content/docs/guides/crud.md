@@ -7,9 +7,9 @@ description:
 
 # CRUD Patterns
 
-**CRUD** (Create, Read, Update, Delete) represents the four basic functions usage in persistent
-storage. Ramify DB provides a simple, synchronous API for these operations, ensuring type safety
-throughout the process.
+**CRUD** (Create, Read, Update, Delete) represents the four basic operations for managing data.
+Ramify JS provides a simple, synchronous API for these operations, ensuring type safety throughout
+the process.
 
 ## Operations
 

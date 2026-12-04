@@ -64,18 +64,14 @@ const activePage1 = db.users
 
 ## Cursor-Based Pagination
 
-Alternatively you can use cursor pagination if you are data is likely to change often.
+Alternatively you can use indexed cursor pagination if your data is likely to change often.
 
 ```typescript
 const firstPageByDate = db.users.sortBy('createdAt').limit(10).toArray();
 const lastTimestamp = firstPageByDate.at(-1)?.createdAt;
 
-// Get records where createdAt > lastTimestamp (filter runs before sortBy + limit)
+// Get records where createdAt > lastTimestamp using the B+Tree index
 const usersAfter = lastTimestamp
-	? db.users
-			.filter((u) => u.createdAt > lastTimestamp)
-			.sortBy('createdAt')
-			.limit(10)
-			.toArray()
+	? db.users.where('createdAt').gt(lastTimestamp).sortBy('createdAt').limit(10).toArray()
 	: [];
 ```

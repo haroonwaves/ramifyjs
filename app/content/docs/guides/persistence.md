@@ -22,8 +22,7 @@ sync to any external storage (e.g., IndexedDB, LocalStorage, or a remote API).
 import { Ramify, defineCollection } from '@ramifyjs/core';
 
 // 1. Setup Ramify JS
-const ramify = new Ramify();
-const db = ramify.createStore({
+const db = new Ramify().createStore({
 	users: defineCollection<User>()({ primaryKey: 'id', indexes: ['email'] }),
 });
 
@@ -33,7 +32,7 @@ db.users.subscribe(async (type, keys) => {
 		switch (type) {
 			case 'create':
 			case 'update':
-				const docs = db.users.bulkGet(keys);
+				const docs = db.users.bulkGet(keys).filter((doc): doc is User => doc !== undefined);
 				await myExternalDB.bulkPut('users', docs);
 				break;
 			case 'delete':
@@ -58,7 +57,7 @@ db.users.bulkAdd(storedUsers);
 ## How It Works
 
 > [!TIP] **Hydration & Errors**: Load data from external storage on app startup to hydrate Ramify
-> DB. Always wrap persistence operations in try/catch blocks. If an external save fails, remember to
+> JS. Always wrap persistence operations in try/catch blocks. If an external save fails, remember to
 > handle the stale data in Ramify JS to prevent UI/State inconsistencies.
 
 > [!NOTE] **Schema Evolution**: Version your IndexedDB schema and handle migrations appropriately as

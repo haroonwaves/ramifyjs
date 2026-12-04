@@ -7,7 +7,7 @@ description:
 
 # Indexes
 
-Indexes in Ramify DB are defined in your **Store Schema**. They enable O(1) lookups and efficient
+Indexes in Ramify JS are defined in your **Store Schema**. They enable O(1) lookups and efficient
 sorting. Unlike some databases, you define indexes upfront when creating the store.
 
 ## Defining Indexes
@@ -20,7 +20,7 @@ Indexes are declared in the `createStore` configuration.
 ```typescript
 import { Ramify, defineCollection } from '@ramifyjs/core';
 
-const db = Ramify.createStore({
+const db = new Ramify().createStore({
 	users: defineCollection<User>()({
 		primaryKey: 'id',
 		indexes: ['email', 'active', 'stats.level'], // Single field indexes

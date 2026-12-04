@@ -49,10 +49,6 @@ export class Ramify<T = any> {
 		this.#collections = {};
 	}
 
-	static createStore<S extends { [K in keyof S]: Schema<any, any> }>(storeDefinition: S): Store<S> {
-		return new RamifyStore(storeDefinition) as unknown as Store<S>;
-	}
-
 	// Infer document type U and primary key PK from each CollectionSchema in S
 	createStore<S extends { [K in keyof S]: Schema<any, any> }>(storeDefinition: S): Store<S> {
 		return new RamifyStore(storeDefinition) as unknown as Store<S>;

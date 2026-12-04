@@ -40,7 +40,7 @@ type User = {
 	tags: string[];
 };
 
-const db = Ramify.createStore({
+const db = new Ramify().createStore({
 	users: defineCollection<User>()({
 		primaryKey: 'id',
 		indexes: ['email', 'age', 'name'],
@@ -76,7 +76,7 @@ const unsubscribe = db.users.subscribe((operation, keys) => {
   `between`), string prefix (`startsWith`), and `O(K)` sorted pagination (`sortBy`, `offset`,
   `limit`).
 - **Nested & Multi-Entry Indexing:** Index dot-notation paths (e.g. `'profile.city'`) and array
-  values (`multiEntry`) with `anyOf` / `allOf` / `noneOf`.
+  values (`multiEntry`) with `anyOf` / `allOf` / `equals`.
 - **TypeScript-First Inference:** `defineCollection<T>()(schema)` validates primary keys and index
   paths at compile time without duplicating type maps.
 - **Lazy-Clone Immutability:** Reads return lazy copy-on-write proxies so caller mutations never

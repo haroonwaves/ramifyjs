@@ -23,7 +23,7 @@ import { Ramify, defineCollection } from '@ramifyjs/core';
 
 type User = { id: string; name: string; age: number };
 
-const db = Ramify.createStore({
+const db = new Ramify().createStore({
 	users: defineCollection<User>()({
 		primaryKey: 'id',
 		indexes: ['name', 'age'],

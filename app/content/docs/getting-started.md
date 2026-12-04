@@ -98,7 +98,7 @@ import { Ramify, defineCollection } from '@ramifyjs/core';
 const db = new Ramify().createStore({
 	users: defineCollection<User>()({
 		primaryKey: 'id',
-		indexes: ['email', 'name', 'status', 'stats.level'],
+		indexes: ['email', 'name', 'age', 'status', 'stats.level'],
 		multiEntry: ['roles'],
 	}),
 	messages: defineCollection<Message>()({
@@ -165,11 +165,18 @@ const user = db.users.get(1);
 // Get all users
 const allUsers = db.users.toArray();
 
-// Collection filter (use with caution for large datasets)
-const adults = db.users.filter((user) => user.age >= 18).toArray();
+// Indexed range & prefix queries (uses B+Tree index)
+const adults = db.users.where('age').gte(18).toArray();
+const workingAge = db.users.where('age').between(18, 65).toArray();
+const namedAlice = db.users.where('name').startsWith('Alice').toArray();
 
 // Query with multi-entry index (matches any user whose roles contain 'admin')
 const admins = db.users.where('roles').anyOf(['admin']).toArray();
+
+// Collection filter for custom JS logic that cannot use an index lookup
+const highScoringExampleUsers = db.users
+	.filter((user) => user.email.endsWith('@example.com') && user.stats.score >= 100)
+	.toArray();
 
 // Complex queries with sorting and pagination
 const topUsers = db.users
@@ -233,7 +240,7 @@ function UserList() {
 
   return (
     <ul>
-      {users?.map(user => (
+      {users.map(user => (
         <li key={user.id}>{user.name} - {user.age}</li>
       ))}
     </ul>

@@ -138,13 +138,17 @@ describe('Collection – Observer / Subscriptions', () => {
 			expect(events).toHaveLength(1); // No new event
 		});
 
-		test('collection.unsubscribe(observer) also removes it', () => {
-			const events: CollectionOperation[] = [];
-			const observer = (type: CollectionOperation) => {
-				events.push(type);
-			};
+		test('calling returned unsubscribe function multiple times is safe and keeps other observers', () => {
+			const eventsA: CollectionOperation[] = [];
+			const eventsB: CollectionOperation[] = [];
 
-			db.users.subscribe(observer);
+			const unsubscribeA = db.users.subscribe((type) => {
+				eventsA.push(type);
+			});
+			const unsubscribeB = db.users.subscribe((type) => {
+				eventsB.push(type);
+			});
+
 			db.users.add({
 				id: 1,
 				name: 'A',
@@ -153,9 +157,11 @@ describe('Collection – Observer / Subscriptions', () => {
 				active: true,
 				stats: { score: 0, level: 0 },
 			});
-			expect(events).toHaveLength(1);
+			expect(eventsA).toHaveLength(1);
+			expect(eventsB).toHaveLength(1);
 
-			db.users.unsubscribe(observer);
+			unsubscribeA();
+			unsubscribeA();
 			db.users.add({
 				id: 2,
 				name: 'B',
@@ -164,7 +170,10 @@ describe('Collection – Observer / Subscriptions', () => {
 				active: true,
 				stats: { score: 0, level: 0 },
 			});
-			expect(events).toHaveLength(1);
+			expect(eventsA).toHaveLength(1);
+			expect(eventsB).toHaveLength(2);
+
+			unsubscribeB();
 		});
 	});
 
