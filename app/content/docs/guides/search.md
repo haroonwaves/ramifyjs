@@ -66,6 +66,7 @@ import { Ramify, defineCollection } from '@ramifyjs/core';
 const db = new Ramify().createStore({
 	products: defineCollection<Product>()({
 		primaryKey: 'id',
+		indexes: ['name'],
 		multiEntry: ['_searchTerms'],
 	}),
 });
@@ -103,7 +104,7 @@ const smartPhones = db.products.where('_searchTerms').allOf(['phone', 'smart']).
 If a field is indexed, `startsWith()` uses the B+Tree index for fast prefix lookups:
 
 ```typescript
-const aliceUsers = db.users.where('name').startsWith('Al').toArray();
+const smartProducts = db.products.where('name').startsWith('Smart').toArray();
 ```
 
 ## Summary
